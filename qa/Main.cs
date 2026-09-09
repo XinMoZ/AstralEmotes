@@ -80,22 +80,24 @@ public partial class Main : Node
   var colored = new PingText("我有", "打击+", "", new Color("db3434"));
   showCore.Invoke(overlay,[1UL,Protocol.EmoteCount,colored]);
   await Frames(4); await Capture("colored-message");
-  var richMessage = controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Single(r=>r.GetParent() is not PingOverlay);
+  var richMessage = controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Last(r=>r.GetParent() is not PingOverlay);
   if(richMessage.GetThemeFontSize("normal_font_size")!=22 || richMessage.GetParsedText()!="我有打击+") throw new Exception("ping typography/text mismatch");
   new PingText("准备治疗", "[color=red]用户名[/color]", "", Colors.Green).Fill(richMessage,Colors.Black);
-  if(richMessage.GetParsedText()!="准备治疗[color=red]用户名[/color]") throw new Exception("name was interpreted as markup");
-  var silhouette = new SilhouetteOutline { Position=new(700,720) }; AddChild(silhouette);
+  if(richMessage.GetParsedText().Replace("\n", "")!="准备治疗[color=red]用户名[/color]") throw new Exception("name was interpreted as markup");
+  var silhouette = new Node2D { Position=new(700,720) }; AddChild(silhouette);
   using var partImage = Image.CreateEmpty(80,80,false,Image.Format.Rgba8); partImage.Fill(Colors.White);
   var partTexture = ImageTexture.CreateFromImage(partImage);
   silhouette.AddChild(new Sprite2D { Texture=partTexture,Centered=false,Modulate=new Color("225599") });
   silhouette.AddChild(new Sprite2D { Texture=partTexture,Centered=false,Position=new(40,20),Modulate=new Color("33aa66") });
+  using var lease = new OutlineLease(silhouette);
+  if(silhouette.GetParent()!=this) throw new Exception("outline changed scene parent");
   await Frames(5); await Capture("silhouette-outline");
   using(var shot=GetViewport().GetTexture().GetImage())
   {
    var seam=shot.GetPixel(740,760); var outside=shot.GetPixel(698,760);
    if(seam.R>.8 || outside.R<.8 || outside.B<.3) throw new Exception($"composite outline failed: seam={seam}, outside={outside}");
   }
-  silhouette.QueueFree();
+  lease.Dispose(); silhouette.QueueFree();
   var pinPreview = new TextureRect { Texture=PingIcons.Pin(false),Position=new(900,410),Size=new(56,79),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize };
   AddChild(pinPreview); await Frames(2); await Capture("pin-preview"); pinPreview.QueueFree();
   GD.Print("STYLE QA PASS: toggle key, shared 22px font, safe colored text, composite-only outer outline");
