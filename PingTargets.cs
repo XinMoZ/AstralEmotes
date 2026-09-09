@@ -99,27 +99,27 @@ public static class PingTargets
             var enemy = combat?.Enemies.FirstOrDefault(e => e.CombatId == ping.Target && e.IsAlive && e.Monster != null && ModelKey(e.Monster) == ping.Model);
             if (enemy == null) return null;
             // CombatId is assigned monotonically by the game and remains stable across clients.
-            string target = $"{enemy.Name}（{enemy.CombatId}）";
+            string target = combat!.Enemies.Count(e => e.IsAlive) <= 1 ? enemy.Name : $"{enemy.Name}{enemy.CombatId}";
             return new(ping.Kind switch { PingKind.EnemyCaution => "小心", PingKind.EnemySolve => "我来解决", _ => "集火" }, target, "", Colors.Red);
         }
         if (ping.Kind is >= PingKind.MapCaution and <= PingKind.MapFight)
         {
             if (ping.Model != 0 || !run.Map.HasPoint(MapCoord(ping.Target))) return null;
-            string action = ping.Kind switch { PingKind.MapCaution => "小心", PingKind.MapLike => "赞", PingKind.MapMove => "移动到", _ => "战" };
+            string action = ping.Kind switch { PingKind.MapCaution => "小心", PingKind.MapLike => "赞", PingKind.MapMove => "移动到这里", _ => "战" };
             string place = run.Map.GetPoint(MapCoord(ping.Target))!.PointType switch
             {
                 MapPointType.Treasure => "宝箱", MapPointType.Unknown => "问号", MapPointType.Shop => "商店",
-                MapPointType.RestSite => "篝火", MapPointType.Monster => "怪物", MapPointType.Elite => "精英",
+                MapPointType.RestSite => "篝火", MapPointType.Monster => "敌人", MapPointType.Elite => "精英",
                 MapPointType.Boss => "首领", MapPointType.Ancient => "先古之民", _ => "地点"
             };
-            return new(action, place);
+            return new(action + "（", place, "）");
         }
         if (ping.Kind is PingKind.Heal or PingKind.Cards or PingKind.Energy)
         {
             if (ping.Model != 0 || run.GetPlayer(ping.Target) is not { } target) return null;
             if (sender == ping.Target) return ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards => "请求给牌", _ => "请求能量" };
             string name = PlatformUtil.GetPlayerNameRaw(SessionContext.Service!.Platform, target.NetId);
-            return new(ping.Kind == PingKind.Heal ? "准备治疗" : "", name, ping.Kind switch { PingKind.Cards => "有多少手牌？", PingKind.Energy => "有多少能量？", _ => "" }, target.Character.MapDrawingColor);
+            return new(ping.Kind == PingKind.Heal ? "准备治疗" : "", name, ping.Kind switch { PingKind.Cards => $"有{target.PlayerCombatState?.Hand.Cards.Count ?? 0}手牌", PingKind.Energy => $"有{target.PlayerCombatState?.Energy ?? 0}能量", _ => "" }, target.Character.MapDrawingColor);
         }
         if (ping.Target != sender) return null;
         AbstractModel? model = null;
