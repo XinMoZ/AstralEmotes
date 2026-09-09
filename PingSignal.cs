@@ -8,7 +8,7 @@ public enum PingKind : ushort
     HandCard = 1, Potion, Relic, DeckCard, Gold, Draw, Discard, Exhaust,
     Heal, Cards, Energy, EnemyCaution, EnemySolve, EnemyFocus,
     MapCaution, MapLike, MapMove, MapFight, EventOption, TreasureRelic,
-    ShopCard, ShopPotion, ShopRelic
+    ShopCard, ShopPotion, ShopRelic, DrawCard, DiscardCard, ExhaustCard, RewardCard, SelfPower, EnemyPower
 }
 
 // Fixed numeric identifiers only. Names and counts always come from local game state.
