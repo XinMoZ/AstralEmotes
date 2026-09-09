@@ -26,6 +26,7 @@ namespace AstralEmotes
   public static PingSignal[] TestOptions = [];
   public static PingSignal[] At(Control? c) => TestOptions;
   public static string Resolve(ulong sender,PingSignal ping) => ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards=>"请求给牌", PingKind.Energy=>"请求能量", PingKind.EnemyCaution=>"小心墨宝（1）", PingKind.EnemySolve=>"我来解决墨宝（1）", PingKind.EnemyFocus=>"集火墨宝（1）", _=>"移动到这里" };
+  public static PingText Describe(ulong sender,PingSignal ping) => new("小心", "墨宝（1）", "", Colors.Red);
   public static void SendMapEffect(PingSignal ping) { }
  }
 }

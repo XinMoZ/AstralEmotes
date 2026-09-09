@@ -44,7 +44,7 @@ public partial class EmoteOverlay : CanvasLayer
         picker = Menu(new(628, 362)); phrases = Menu(new(332, 508));
         root.AddChild(picker); root.AddChild(phrases);
         settings = Menu(new(470, 660)); root.AddChild(settings);
-        pinButton = IconButton("pin-button.svg", new(66, 66), "标记（按住 Alt 或点击）"); root.AddChild(pinButton);
+        pinButton = IconButton("pin-button.svg", new(66, 66), "标记（按 Alt 切换或点击）"); root.AddChild(pinButton);
         root.MoveChild(pinButton, 2);
         pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
@@ -89,7 +89,7 @@ public partial class EmoteOverlay : CanvasLayer
             phrases.AddChild(button);
         }
         transport.Emote += ShowMessage;
-        transport.Ping += (sender, ping) => { if (PingTargets.Resolve(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
+        transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
     }
     private static TextureButton IconButton(string file, Vector2 size, string tip)
     {
@@ -250,13 +250,13 @@ public partial class EmoteOverlay : CanvasLayer
     }
     private void ShowMessage(ulong sender, int id)
         => ShowMessageCore(sender, id, null);
-    private void ShowMessageCore(ulong sender, int id, string? message)
+    private void ShowMessageCore(ulong sender, int id, PingText? message)
     {
         var service = SessionContext.Service; var character = SessionContext.Character(sender);
         if (service == null || character == null) return;
         bool showName = service.Type.IsMultiplayer();
         string name = showName ? PlatformUtil.GetPlayerNameRaw(service.Platform, sender) : "";
-        var row = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(364, id < Protocol.EmoteCount ? 198 : 94) };
+        var row = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(364, id < Protocol.EmoteCount ? 198 : message == null ? 94 : 118) };
         if (id < Protocol.EmoteCount)
         {
             var bubble = new SpeechBubble { Position = new(186, 0), Size = new(156, 166), Fill = character.MapDrawingColor };
@@ -264,19 +264,33 @@ public partial class EmoteOverlay : CanvasLayer
             bubble.AddChild(new EmoteArt { EmoteId = id, Position = new(3, 3), Size = new(150, 150) });
             var label = LabelAt(name, new(144, 167), new(212, 28), 18);
             label.Visible = showName;
+            label.AddThemeColorOverride("font_color", character.MapDrawingColor);
             label.HorizontalAlignment = HorizontalAlignment.Right;
             label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5);
             row.AddChild(label);
         }
         else
         {
-            row.AddChild(new SpeechBubble { Position = new(0, 6), Size = new(252, message == null ? 53 : 74), Outline = true });
-            var text = LabelAt(message ?? Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), message == null ? 22 : 17);
-            if (message != null) { text.AutowrapMode = TextServer.AutowrapMode.WordSmart; text.Size = new(232, 55); }
-            text.HorizontalAlignment = HorizontalAlignment.Center; text.AddThemeColorOverride("font_color", Colors.Black); row.AddChild(text);
+            var bubble = new SpeechBubble { Position = new(0, 6), Size = new(252, message == null ? 53 : 102), Outline = true }; row.AddChild(bubble);
+            if (message != null)
+            {
+                var rich = PingText.Label(new(232, 86)); rich.Position = new(8, 9); row.AddChild(rich); message.Fill(rich, Colors.Black);
+                Callable.From(() =>
+                {
+                    if (!GodotObject.IsInstanceValid(row) || row.IsQueuedForDeletion()) return;
+                    float content = Math.Max(38, rich.GetContentHeight()); rich.Size = new(232, content);
+                    bubble.Size = new(252, content + 15); bubble.QueueRedraw(); row.Size = new(364, Math.Max(94, content + 29)); ArrangeMessages(false);
+                }).CallDeferred();
+            }
+            else
+            {
+                var text = LabelAt(Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), 22);
+                text.HorizontalAlignment = HorizontalAlignment.Center; text.AddThemeColorOverride("font_color", Colors.Black); row.AddChild(text);
+            }
             row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(280, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
             var label = LabelAt(name, new(252, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
             label.Visible = showName;
+            label.AddThemeColorOverride("font_color", character.MapDrawingColor);
             label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5); row.AddChild(label);
         }
         root.AddChild(row); messages.Add(row);

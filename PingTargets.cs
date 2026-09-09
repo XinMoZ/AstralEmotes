@@ -88,7 +88,8 @@ public static class PingTargets
     public static ulong MapKey(MapCoord coord) => (uint)coord.col | ((ulong)(uint)coord.row << 32);
     public static MapCoord MapCoord(ulong key) => new(unchecked((int)(uint)key), unchecked((int)(uint)(key >> 32)));
     public static void SendMapEffect(PingSignal ping) => RunManager.Instance.FlavorSynchronizer.SendMapPing(MapCoord(ping.Target));
-    public static string? Resolve(ulong sender, PingSignal ping)
+    public static string? Resolve(ulong sender, PingSignal ping) => Describe(sender, ping)?.Plain;
+    public static PingText? Describe(ulong sender, PingSignal ping)
     {
         if (Run is not { } run || ping.Context != Context || run.GetPlayer(sender) is not { } player) return null;
         var combat = player.Creature.CombatState;
@@ -99,30 +100,36 @@ public static class PingTargets
             if (enemy == null) return null;
             // CombatId is assigned monotonically by the game and remains stable across clients.
             string target = $"{enemy.Name}（{enemy.CombatId}）";
-            return ping.Kind switch { PingKind.EnemyCaution => "小心" + target, PingKind.EnemySolve => "我来解决" + target, _ => "集火" + target };
+            return new(ping.Kind switch { PingKind.EnemyCaution => "小心", PingKind.EnemySolve => "我来解决", _ => "集火" }, target, "", Colors.Red);
         }
         if (ping.Kind is >= PingKind.MapCaution and <= PingKind.MapFight)
         {
             if (ping.Model != 0 || !run.Map.HasPoint(MapCoord(ping.Target))) return null;
-            string action = ping.Kind switch { PingKind.MapCaution => "小心", PingKind.MapLike => "赞", PingKind.MapMove => "移动到这里", _ => "战" };
-            var c = MapCoord(ping.Target); return $"{action}（地图 {c.row + 1} 层 · {c.col + 1}）";
+            string action = ping.Kind switch { PingKind.MapCaution => "小心", PingKind.MapLike => "赞", PingKind.MapMove => "移动到", _ => "战" };
+            string place = run.Map.GetPoint(MapCoord(ping.Target))!.PointType switch
+            {
+                MapPointType.Treasure => "宝箱", MapPointType.Unknown => "问号", MapPointType.Shop => "商店",
+                MapPointType.RestSite => "篝火", MapPointType.Monster => "怪物", MapPointType.Elite => "精英",
+                MapPointType.Boss => "首领", MapPointType.Ancient => "先古之民", _ => "地点"
+            };
+            return new(action, place);
         }
         if (ping.Kind is PingKind.Heal or PingKind.Cards or PingKind.Energy)
         {
             if (ping.Model != 0 || run.GetPlayer(ping.Target) is not { } target) return null;
             if (sender == ping.Target) return ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards => "请求给牌", _ => "请求能量" };
             string name = PlatformUtil.GetPlayerNameRaw(SessionContext.Service!.Platform, target.NetId);
-            return ping.Kind switch { PingKind.Heal => "准备治疗" + name, PingKind.Cards => name + "有多少手牌？", _ => name + "有多少能量？" };
+            return new(ping.Kind == PingKind.Heal ? "准备治疗" : "", name, ping.Kind switch { PingKind.Cards => "有多少手牌？", PingKind.Energy => "有多少能量？", _ => "" }, target.Character.MapDrawingColor);
         }
         if (ping.Target != sender) return null;
         AbstractModel? model = null;
-        string prefix = "我持有";
+        string prefix = "我有";
         switch (ping.Kind)
         {
-            case PingKind.Gold: return ping.Model == 0 ? $"我有 {player.Gold} 金币" : null;
-            case PingKind.Draw: return ping.Model == 0 && pcs != null ? $"抽牌堆中有 {pcs.DrawPile.Cards.Count} 张牌" : null;
-            case PingKind.Discard: return ping.Model == 0 && pcs != null ? $"弃牌堆中有 {pcs.DiscardPile.Cards.Count} 张牌" : null;
-            case PingKind.Exhaust: return ping.Model == 0 && pcs != null ? $"消耗堆中有 {pcs.ExhaustPile.Cards.Count} 张牌" : null;
+            case PingKind.Gold: return ping.Model == 0 ? new("我有", player.Gold.ToString(), "金币") : null;
+            case PingKind.Draw: return ping.Model == 0 && pcs != null ? new("抽牌堆中有", pcs.DrawPile.Cards.Count.ToString(), "张牌") : null;
+            case PingKind.Discard: return ping.Model == 0 && pcs != null ? new("弃牌堆中有", pcs.DiscardPile.Cards.Count.ToString(), "张牌") : null;
+            case PingKind.Exhaust: return ping.Model == 0 && pcs != null ? new("消耗堆中有", pcs.ExhaustPile.Cards.Count.ToString(), "张牌") : null;
             case PingKind.HandCard: model = pcs?.Hand.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
             case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "牌组中有"; break;
             case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
@@ -130,7 +137,7 @@ public static class PingTargets
             case PingKind.EventOption:
                 if (run.CurrentRoom is not EventRoom) return null;
                 var option = RunManager.Instance.EventSynchronizer.GetEventForPlayer(player).CurrentOptions.FirstOrDefault(o => PingSignal.Hash(o.TextKey) == ping.Model);
-                return option == null ? null : "注意“" + option.Title.GetFormattedText() + "”";
+                return option == null ? null : new("注意“", option.Title.GetFormattedText(), "”");
             case PingKind.TreasureRelic:
                 if (run.CurrentRoom is not TreasureRoom) return null;
                 model = RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.FirstOrDefault(r => ModelKey(r) == ping.Model); prefix = "注意"; break;
@@ -146,6 +153,6 @@ public static class PingTargets
                 };
                 model = stock.FirstOrDefault(m => m != null && ModelKey(m) == ping.Model); prefix = "售卖"; break;
         }
-        return model switch { CardModel c => prefix + c.Title, PotionModel p => prefix + p.Title.GetFormattedText(), RelicModel r => prefix + r.Title.GetFormattedText(), _ => null };
+        return model switch { CardModel c => new(prefix, c.Title, "", c.Pool.DeckEntryCardColor), PotionModel p => new(prefix, p.Title.GetFormattedText()), RelicModel r => new(prefix, r.Title.GetFormattedText()), _ => null };
     }
 }

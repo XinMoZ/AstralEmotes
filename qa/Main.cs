@@ -53,7 +53,7 @@ public partial class Main : Node
   typeof(PingOverlay).GetField("center",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(pingOverlay,new Vector2(960,540));
   pingOverlay.SetProcess(false);
   pingOverlay.UpdateRadial(new Vector2(960,445));
-  if(pingOverlay.GetChild<Label>(0).Text!="小心墨宝（1）") throw new Exception("radial preview incorrect");
+  if(pingOverlay.GetChild<RichTextLabel>(0).GetParsedText()!="小心墨宝（1）") throw new Exception("radial preview incorrect");
   pingOverlay.QueueRedraw(); await Frames(2); await Capture("enemy-radial");
   pingOverlay._Notification((int)Node.NotificationApplicationFocusOut);
   if(pingOverlay.Active) throw new Exception("focus loss did not cancel marking");
@@ -61,6 +61,13 @@ public partial class Main : Node
   if(pingOverlay.Active) throw new Exception("unfocused hotkey activated marking");
   pingOverlay.HandleInput(new InputEventKey { Keycode=Key.Alt,Pressed=true },true);
   if(!pingOverlay.Active) throw new Exception("focused hotkey failed");
+  pingOverlay.HandleInput(new InputEventKey { Keycode=Key.Alt,Pressed=false },true);
+  if(!pingOverlay.Active) throw new Exception("key release should keep marking active");
+  pingOverlay.HandleInput(new InputEventKey { Keycode=Key.Alt,Pressed=true,Echo=true },true);
+  if(!pingOverlay.Active) throw new Exception("repeat key toggled state");
+  pingOverlay.HandleInput(new InputEventKey { Keycode=Key.Alt,Pressed=true },true);
+  if(pingOverlay.Active) throw new Exception("second press should cancel");
+  pingOverlay.HandleInput(new InputEventKey { Keycode=Key.Alt,Pressed=true },true);
   PingTargets.TestOptions=[];
   pingOverlay.HandleInput(new InputEventMouseButton { ButtonIndex=MouseButton.Left,Pressed=true },true);
   if(pingOverlay.Active || !GetViewport().IsInputHandled()) throw new Exception("invalid target must cancel and consume click");
@@ -69,6 +76,29 @@ public partial class Main : Node
   pingOverlay.HandleInput(new InputEventKey { Keycode=Key.F8,Pressed=true },true);
   if(!pingOverlay.Active) throw new Exception("custom hotkey failed");
   pingOverlay.Cancel(); config.State.PingKey="Alt";
+  var showCore = typeof(EmoteOverlay).GetMethod("ShowMessageCore",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  var colored = new PingText("我有", "打击+", "", new Color("db3434"));
+  showCore.Invoke(overlay,[1UL,Protocol.EmoteCount,colored]);
+  await Frames(4); await Capture("colored-message");
+  var richMessage = controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Single(r=>r.GetParent() is not PingOverlay);
+  if(richMessage.GetThemeFontSize("normal_font_size")!=22 || richMessage.GetParsedText()!="我有打击+") throw new Exception("ping typography/text mismatch");
+  new PingText("准备治疗", "[color=red]用户名[/color]", "", Colors.Green).Fill(richMessage,Colors.Black);
+  if(richMessage.GetParsedText()!="准备治疗[color=red]用户名[/color]") throw new Exception("name was interpreted as markup");
+  var silhouette = new SilhouetteOutline { Position=new(700,720) }; AddChild(silhouette);
+  using var partImage = Image.CreateEmpty(80,80,false,Image.Format.Rgba8); partImage.Fill(Colors.White);
+  var partTexture = ImageTexture.CreateFromImage(partImage);
+  silhouette.AddChild(new Sprite2D { Texture=partTexture,Centered=false,Modulate=new Color("225599") });
+  silhouette.AddChild(new Sprite2D { Texture=partTexture,Centered=false,Position=new(40,20),Modulate=new Color("33aa66") });
+  await Frames(5); await Capture("silhouette-outline");
+  using(var shot=GetViewport().GetTexture().GetImage())
+  {
+   var seam=shot.GetPixel(740,760); var outside=shot.GetPixel(698,760);
+   if(seam.R>.8 || outside.R<.8 || outside.B<.3) throw new Exception($"composite outline failed: seam={seam}, outside={outside}");
+  }
+  silhouette.QueueFree();
+  var pinPreview = new TextureRect { Texture=PingIcons.Pin(false),Position=new(900,410),Size=new(56,79),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize };
+  AddChild(pinPreview); await Frames(2); await Capture("pin-preview"); pinPreview.QueueFree();
+  GD.Print("STYLE QA PASS: toggle key, shared 22px font, safe colored text, composite-only outer outline");
   if(controls.GetChildren().OfType<Button>().Any(x=>x.Text=="分类设置")) throw new Exception("standalone settings button remains");
   GD.Print("PING UI QA PASS: radial hover preview, focus-out, unfocused key rejection, custom key, invalid click consumed, settings entry removed");
   GD.Print("UI QA PASS: topbar clearance, category grid, settings, outside dismissal, all-off, both message layouts");

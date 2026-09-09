@@ -4,6 +4,22 @@ namespace AstralEmotes;
 public static class PingIcons
 {
     private static readonly Dictionary<string, Texture2D> textures = new();
+    public static Texture2D Pin(bool yellow)
+    {
+        string key = yellow ? "pin-yellow" : "pin-pink";
+        if (textures.TryGetValue(key, out var cached)) return cached;
+        string svg = System.IO.File.ReadAllText(EmoteArt.AssetPath("ping-cursor.svg"), System.Text.Encoding.UTF8);
+        return textures[key] = Svg(yellow ? svg.Replace("#ff3790", "#ffd328") : svg);
+    }
+    public static Texture2D Glow()
+    {
+        if (textures.TryGetValue("glow", out var cached)) return cached;
+        return textures["glow"] = Svg("<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><defs><radialGradient id='g'><stop offset='0' stop-color='#ff168f' stop-opacity='.85'/><stop offset='.3' stop-color='#ff168f' stop-opacity='.65'/><stop offset='.65' stop-color='#ff168f' stop-opacity='.25'/><stop offset='1' stop-color='#ff168f' stop-opacity='0'/></radialGradient></defs><circle cx='128' cy='128' r='128' fill='url(#g)'/></svg>");
+    }
+    private static Texture2D Svg(string source)
+    {
+        using var image = new Image(); image.LoadSvgFromString(source); return ImageTexture.CreateFromImage(image);
+    }
     public static Texture2D Get(PingKind kind)
     {
         string name = kind switch
