@@ -11,10 +11,22 @@ namespace AstralEmotes
  public sealed class EmoteTransport : IDisposable
  {
   public event Action<ulong,int>? Emote;
+  public event Action<ulong,PingSignal>? Ping;
   public int PeerCount => 2;
   public void Tick(double time) { }
   public bool Publish(int id) { Emote?.Invoke(1,id); return true; }
+  public bool Publish(PingSignal ping) { Ping?.Invoke(1,ping); return true; }
   public void Dispose() { }
+ }
+ public static class PingEffects { public static void Show(ulong sender,PingSignal ping) { } }
+ public static class PingTargets
+ {
+  public static object Run { get; } = new();
+  public static ulong Local => 1;
+  public static PingSignal[] TestOptions = [];
+  public static PingSignal[] At(Control? c) => TestOptions;
+  public static string Resolve(ulong sender,PingSignal ping) => ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards=>"请求给牌", PingKind.Energy=>"请求能量", PingKind.EnemyCaution=>"小心墨宝（1）", PingKind.EnemySolve=>"我来解决墨宝（1）", PingKind.EnemyFocus=>"集火墨宝（1）", _=>"移动到这里" };
+  public static void SendMapEffect(PingSignal ping) { }
  }
 }
 namespace MegaCrit.Sts2.Core.Platform

@@ -14,7 +14,7 @@ public sealed class EmoteTransport : IDisposable
     private readonly Dictionary<ulong, Queue<double>> received = new();
     private readonly Dictionary<ulong, double> handshakes = new();
     private readonly Dictionary<ulong, double> probes = new();
-    private readonly Dictionary<ulong, Queue<(ushort Emote, double Expires)>> pending = new();
+    private readonly Dictionary<ulong, Queue<(ushort Emote, PingSignal? Ping, double Expires)>> pending = new();
     private readonly Dictionary<ulong, double> sent = new();
     private Callback<SteamNetworkingMessagesSessionRequest_t>? request;
     private object? state;
@@ -23,6 +23,7 @@ public sealed class EmoteTransport : IDisposable
     private double nextSend;
     private double retryAt;
     public event Action<ulong, int>? Emote;
+    public event Action<ulong, PingSignal>? Ping;
     public int PeerCount => peers.Count;
     private static ulong Local => SessionContext.Service!.NetId;
     private bool Member(ulong id) => state != null && id != Local && SessionContext.Members.Contains(id);
@@ -31,7 +32,7 @@ public sealed class EmoteTransport : IDisposable
     {
         now = time;
         var service = SessionContext.Service;
-        var current = service?.IsConnected == true && service.Platform == PlatformType.Steam ? SessionContext.Key : null;
+        var current = service?.IsConnected == true ? SessionContext.Key : null;
         if (!ReferenceEquals(current, state))
         {
             CloseChannels();
@@ -39,7 +40,7 @@ public sealed class EmoteTransport : IDisposable
             nonce = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray());
             retryAt = 0;
         }
-        if (state == null || now < retryAt) return;
+        if (state == null || now < retryAt || service?.Platform != PlatformType.Steam) return;
         try
         {
             request ??= Callback<SteamNetworkingMessagesSessionRequest_t>.Create(OnRequest);
@@ -63,9 +64,14 @@ public sealed class EmoteTransport : IDisposable
                 {
                     var message = Marshal.PtrToStructure<SteamNetworkingMessage_t>(buffer[i]);
                     var id = message.m_identityPeer.GetSteamID64();
-                    if (message.m_cbSize != Protocol.Size || !Member(id)) continue;
-                    var data = new byte[Protocol.Size];
+                    if ((message.m_cbSize != Protocol.Size && message.m_cbSize != PingSignal.Size) || !Member(id)) continue;
+                    var data = new byte[message.m_cbSize];
                     Marshal.Copy(message.m_pData, data, 0, data.Length);
+                    if (data.Length == PingSignal.Size)
+                    {
+                        if (PingSignal.Decode(data, out var ping, out var pingNonce) && pingNonce == nonce && AcceptEmote(id)) NotifyPing(id, ping);
+                        continue;
+                    }
                     if (!Protocol.Decode(data, out var kind, out var emote, out var token)) continue;
                     if (kind == 0)
                     {
@@ -117,7 +123,7 @@ public sealed class EmoteTransport : IDisposable
             if (member == Local) continue;
             if (!pending.TryGetValue(member, out var queue)) pending[member] = queue = new();
             if (queue.Count >= 12) queue.Dequeue();
-            queue.Enqueue(((ushort)id, now + 6));
+            queue.Enqueue(((ushort)id, null, now + 6));
         }
         FlushPending();
         return true;
@@ -132,8 +138,28 @@ public sealed class EmoteTransport : IDisposable
             if (!remoteNonces.TryGetValue(id, out var token) ||
                 (sent.TryGetValue(id, out var last) && now - last + 1e-8 < .5)) continue;
             sent[id] = now;
-            if (Send(id, 2, queue.Peek().Emote, token)) queue.Dequeue();
+            var message = queue.Peek();
+            if (SendBytes(id, message.Ping is { } ping ? ping.Encode(token) : Protocol.Encode(2, message.Emote, token))) queue.Dequeue();
         }
+    }
+    public bool Publish(PingSignal ping)
+    {
+        if (state == null || !Enum.IsDefined(ping.Kind) || now + 1e-8 < nextSend) return false;
+        nextSend = now + .5;
+        NotifyPing(Local, ping);
+        foreach (var member in SessionContext.Members)
+        {
+            if (member == Local) continue;
+            if (!pending.TryGetValue(member, out var queue)) pending[member] = queue = new();
+            if (queue.Count >= 12) queue.Dequeue();
+            queue.Enqueue((0, ping, now + 6));
+        }
+        FlushPending(); return true;
+    }
+    private void NotifyPing(ulong sender, PingSignal ping)
+    {
+        try { Ping?.Invoke(sender, ping); }
+        catch (Exception ex) { GD.PushWarning("[AstralEmotes] ping display failed: " + ex.Message); }
     }
     private void Notify(ulong id, int emote)
     {
@@ -147,8 +173,9 @@ public sealed class EmoteTransport : IDisposable
             SteamNetworkingMessages.AcceptSessionWithUser(ref args.m_identityRemote);
     }
     private static bool Send(ulong id, byte kind, ushort emote, ulong token)
+        => SendBytes(id, Protocol.Encode(kind, emote, token));
+    private static bool SendBytes(ulong id, byte[] bytes)
     {
-        var bytes = Protocol.Encode(kind, emote, token);
         var pin = GCHandle.Alloc(bytes, GCHandleType.Pinned);
         try
         {

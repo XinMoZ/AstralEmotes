@@ -10,6 +10,8 @@ public sealed class TabSettings
         public List<string> Order { get; set; } = [];
         public HashSet<string> Disabled { get; set; } = [];
         public string Selected { get; set; } = "101";
+        public string PingKey { get; set; } = "Alt";
+        public int MessageBottomMargin { get; set; } = 300;
     }
     private readonly string path;
     public Saved State { get; private set; } = new();
@@ -18,6 +20,8 @@ public sealed class TabSettings
     public TabSettings(string catalogPath, string settingsPath)
     {
         path = settingsPath;
+        string legacy = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path))!, "SpireEmotes", "settings.json");
+        if (!File.Exists(path) && File.Exists(legacy)) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.Copy(legacy, path); }
         using var catalog = JsonDocument.Parse(File.ReadAllText(catalogPath, Encoding.UTF8));
         foreach (var item in catalog.RootElement.EnumerateArray())
         {
@@ -42,7 +46,7 @@ public sealed class TabSettings
         if (index < 0 || target < 0 || target >= State.Order.Count) return;
         (State.Order[index], State.Order[target]) = (State.Order[target], State.Order[index]); Save();
     }
-    private void Save()
+    public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";

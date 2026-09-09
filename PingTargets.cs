@@ -1,0 +1,151 @@
+using Godot;
+using MegaCrit.Sts2.Core.Entities.Players;
+using MegaCrit.Sts2.Core.Entities.Merchant;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Nodes.Cards;
+using MegaCrit.Sts2.Core.Nodes.Cards.Holders;
+using MegaCrit.Sts2.Core.Nodes.Screens.TreasureRoomRelic;
+using MegaCrit.Sts2.Core.Nodes.Combat;
+using MegaCrit.Sts2.Core.Nodes.Events;
+using MegaCrit.Sts2.Core.Nodes.Multiplayer;
+using MegaCrit.Sts2.Core.Nodes.Potions;
+using MegaCrit.Sts2.Core.Nodes.Relics;
+using MegaCrit.Sts2.Core.Nodes.Screens.Map;
+using MegaCrit.Sts2.Core.Nodes.Screens.Shops;
+using MegaCrit.Sts2.Core.Platform;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Map;
+namespace AstralEmotes;
+
+public static class PingTargets
+{
+    public static RunState? Run => RunManager.Instance.IsInProgress && !RunManager.Instance.IsCleaningUp ? RunManager.Instance.DebugOnlyGetState() : null;
+    public static ulong Local => SessionContext.Service?.NetId ?? 0;
+    public static ulong Context => Run is { } r ? PingSignal.Hash($"{r.CurrentActIndex}:{r.TotalFloor}:{r.RunLocation}") : 0;
+    public static ulong ModelKey(AbstractModel model) => PingSignal.Hash(model is CardModel c ? $"{c.Id}:{c.CurrentUpgradeLevel}" : model.Id.ToString());
+    public static IEnumerable<Node> Walk(Node node)
+    {
+        yield return node;
+        foreach (var child in node.GetChildren()) foreach (var descendant in Walk(child)) yield return descendant;
+    }
+    public static PingSignal[] At(Control? hovered)
+    {
+        if (Run is not { } run || hovered == null) return [];
+        var ancestors = new List<Node>();
+        for (Node? n = hovered; n != null; n = n.GetParent()) ancestors.Add(n);
+        // Shop slots must win over their child card/relic images.
+        if (ancestors.OfType<NMerchantSlot>().FirstOrDefault() is { } slot)
+        {
+            return slot.Entry switch
+            {
+                MerchantCardEntry c when c.IsStocked && c.CreationResult?.Card is { } card => One(PingKind.ShopCard, ModelKey(card)),
+                MerchantPotionEntry p when p.Model != null => One(PingKind.ShopPotion, ModelKey(p.Model)),
+                MerchantRelicEntry r when r.Model != null => One(PingKind.ShopRelic, ModelKey(r.Model)),
+                _ => []
+            };
+        }
+        foreach (Node ancestor in ancestors)
+        {
+            Node n = ancestor switch
+            {
+                NCardHolder { CardNode: { } cardNode } => cardNode,
+                NPotionHolder { Potion: { } potionNode } => potionNode,
+                NRelicInventoryHolder holder => holder.Relic,
+                NRelicBasicHolder holder => holder.Relic,
+                NTreasureRoomRelicHolder holder => holder.Relic,
+                _ => ancestor
+            };
+            if (n is NMapPoint map) return Many(new[] { PingKind.MapCaution, PingKind.MapLike, PingKind.MapMove, PingKind.MapFight }, MapKey(map.Point.coord));
+            if (n is NMultiplayerPlayerState player && Contains(player.Hitbox, hovered.GetGlobalMousePosition()))
+                return Many(new[] { PingKind.Heal, PingKind.Cards, PingKind.Energy }, player.Player.NetId);
+            if (n is NCreature creature && creature.Entity.IsMonster && creature.Entity.CombatId is { } id)
+                return Many(new[] { PingKind.EnemyCaution, PingKind.EnemySolve, PingKind.EnemyFocus }, id, ModelKey(creature.Entity.Monster!));
+            if (n is NEventOptionButton option) return One(PingKind.EventOption, PingSignal.Hash(option.Option.TextKey));
+            if (n is NCard { Model: { } card })
+            {
+                if (card.IsMutable && card.Owner != null && card.Owner.NetId != Local) return [];
+                var me = run.GetPlayer(Local);
+                if (me?.Deck.Cards.Any(c => ModelKey(c) == ModelKey(card)) == true && (ancestors.Any(a => a.GetType().Name == "NDeckViewScreen") || card.Pile?.Type == MegaCrit.Sts2.Core.Entities.Cards.PileType.Deck)) return One(PingKind.DeckCard, ModelKey(card));
+                if (ancestors.Any(a => a is NHandCardHolder) && me?.PlayerCombatState?.Hand.Cards.Any(c => ModelKey(c) == ModelKey(card)) == true) return One(PingKind.HandCard, ModelKey(card));
+            }
+            if (n is NPotion { Model: { } potion }) return One(PingKind.Potion, ModelKey(potion));
+            if (n is NRelic { Model: { } relic }) return One(run.CurrentRoom is TreasureRoom && RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.Contains(relic) == true ? PingKind.TreasureRelic : PingKind.Relic, ModelKey(relic));
+            var direct = n.GetType().Name switch
+            {
+                "NTopBarGold" => PingKind.Gold, "NDrawPileButton" => PingKind.Draw,
+                "NDiscardPileButton" => PingKind.Discard, "NExhaustPileButton" => PingKind.Exhaust,
+                _ => (PingKind)0
+            };
+            if (direct != 0) return One(direct, 0);
+            if (n.GetType().Name is "NTopBarPortrait" or "NTopBarHp") return Many(new[] { PingKind.Heal, PingKind.Cards, PingKind.Energy }, Local);
+        }
+        return [];
+    }
+    private static bool Contains(Control c, Vector2 point) => c.IsVisibleInTree() && c.GetGlobalRect().HasPoint(point);
+    private static PingSignal[] One(PingKind kind, ulong model) => [new(kind, Local, Context, model)];
+    private static PingSignal[] Many(IEnumerable<PingKind> kinds, ulong target, ulong model = 0) => kinds.Select(k => new PingSignal(k, target, Context, model)).ToArray();
+    public static ulong MapKey(MapCoord coord) => (uint)coord.col | ((ulong)(uint)coord.row << 32);
+    public static MapCoord MapCoord(ulong key) => new(unchecked((int)(uint)key), unchecked((int)(uint)(key >> 32)));
+    public static void SendMapEffect(PingSignal ping) => RunManager.Instance.FlavorSynchronizer.SendMapPing(MapCoord(ping.Target));
+    public static string? Resolve(ulong sender, PingSignal ping)
+    {
+        if (Run is not { } run || ping.Context != Context || run.GetPlayer(sender) is not { } player) return null;
+        var combat = player.Creature.CombatState;
+        var pcs = player.PlayerCombatState;
+        if (ping.Kind is >= PingKind.EnemyCaution and <= PingKind.EnemyFocus)
+        {
+            var enemy = combat?.Enemies.FirstOrDefault(e => e.CombatId == ping.Target && e.IsAlive && e.Monster != null && ModelKey(e.Monster) == ping.Model);
+            if (enemy == null) return null;
+            // CombatId is assigned monotonically by the game and remains stable across clients.
+            string target = $"{enemy.Name}（{enemy.CombatId}）";
+            return ping.Kind switch { PingKind.EnemyCaution => "小心" + target, PingKind.EnemySolve => "我来解决" + target, _ => "集火" + target };
+        }
+        if (ping.Kind is >= PingKind.MapCaution and <= PingKind.MapFight)
+        {
+            if (ping.Model != 0 || !run.Map.HasPoint(MapCoord(ping.Target))) return null;
+            string action = ping.Kind switch { PingKind.MapCaution => "小心", PingKind.MapLike => "赞", PingKind.MapMove => "移动到这里", _ => "战" };
+            var c = MapCoord(ping.Target); return $"{action}（地图 {c.row + 1} 层 · {c.col + 1}）";
+        }
+        if (ping.Kind is PingKind.Heal or PingKind.Cards or PingKind.Energy)
+        {
+            if (ping.Model != 0 || run.GetPlayer(ping.Target) is not { } target) return null;
+            if (sender == ping.Target) return ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards => "请求给牌", _ => "请求能量" };
+            string name = PlatformUtil.GetPlayerNameRaw(SessionContext.Service!.Platform, target.NetId);
+            return ping.Kind switch { PingKind.Heal => "准备治疗" + name, PingKind.Cards => name + "有多少手牌？", _ => name + "有多少能量？" };
+        }
+        if (ping.Target != sender) return null;
+        AbstractModel? model = null;
+        string prefix = "我持有";
+        switch (ping.Kind)
+        {
+            case PingKind.Gold: return ping.Model == 0 ? $"我有 {player.Gold} 金币" : null;
+            case PingKind.Draw: return ping.Model == 0 && pcs != null ? $"抽牌堆中有 {pcs.DrawPile.Cards.Count} 张牌" : null;
+            case PingKind.Discard: return ping.Model == 0 && pcs != null ? $"弃牌堆中有 {pcs.DiscardPile.Cards.Count} 张牌" : null;
+            case PingKind.Exhaust: return ping.Model == 0 && pcs != null ? $"消耗堆中有 {pcs.ExhaustPile.Cards.Count} 张牌" : null;
+            case PingKind.HandCard: model = pcs?.Hand.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
+            case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "牌组中有"; break;
+            case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
+            case PingKind.Relic: model = player.Relics.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
+            case PingKind.EventOption:
+                if (run.CurrentRoom is not EventRoom) return null;
+                var option = RunManager.Instance.EventSynchronizer.GetEventForPlayer(player).CurrentOptions.FirstOrDefault(o => PingSignal.Hash(o.TextKey) == ping.Model);
+                return option == null ? null : "注意“" + option.Title.GetFormattedText() + "”";
+            case PingKind.TreasureRelic:
+                if (run.CurrentRoom is not TreasureRoom) return null;
+                model = RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.FirstOrDefault(r => ModelKey(r) == ping.Model); prefix = "注意"; break;
+            case PingKind.ShopCard: case PingKind.ShopPotion: case PingKind.ShopRelic:
+                if (run.CurrentRoom is not MerchantRoom shop) return null;
+                var inventory = shop.Inventories.FirstOrDefault(i => i.Player.NetId == sender);
+                if (inventory == null) return null;
+                IEnumerable<AbstractModel?> stock = ping.Kind switch
+                {
+                    PingKind.ShopCard => inventory.CardEntries.Where(e => e.IsStocked).Select(e => e.CreationResult?.Card),
+                    PingKind.ShopPotion => inventory.PotionEntries.Select(e => e.Model),
+                    _ => inventory.RelicEntries.Select(e => e.Model)
+                };
+                model = stock.FirstOrDefault(m => m != null && ModelKey(m) == ping.Model); prefix = "售卖"; break;
+        }
+        return model switch { CardModel c => prefix + c.Title, PotionModel p => prefix + p.Title.GetFormattedText(), RelicModel r => prefix + r.Title.GetFormattedText(), _ => null };
+    }
+}

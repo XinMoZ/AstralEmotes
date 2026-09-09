@@ -16,7 +16,11 @@ public partial class EmoteOverlay : CanvasLayer
     private ScrollContainer? dragScroll;
     private TabSettings tabs = null!;
     private Panel settings = null!;
-    private Button settingsButton = null!;
+    private TextureButton pinButton = null!;
+    private PingOverlay pingOverlay = null!;
+    public static EmoteOverlay? Instance { get; private set; }
+    private bool captureKey;
+    private Button keyButton = null!;
     private TextureButton emojiButton = null!, phraseButton = null!;
     private Label status = null!;
     private readonly List<Control> messages = new();
@@ -29,6 +33,7 @@ public partial class EmoteOverlay : CanvasLayer
     private int scrollStart;
     public override void _Ready()
     {
+        Instance = this;
         Layer = 30; ProcessMode = ProcessModeEnum.Always;
         root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         AddChild(root);
@@ -38,10 +43,11 @@ public partial class EmoteOverlay : CanvasLayer
         tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
         picker = Menu(new(628, 362)); phrases = Menu(new(332, 508));
         root.AddChild(picker); root.AddChild(phrases);
-        settings = Menu(new(470, 550)); root.AddChild(settings);
-        settingsButton = new Button { Text = "分类设置", Size = new(80, 30) }; root.AddChild(settingsButton);
-        root.MoveChild(settingsButton, 2);
-        settingsButton.Pressed += () => { bool show = !settings.Visible; CloseMenus(); settings.Visible = show; BuildSettings(); };
+        settings = Menu(new(470, 660)); root.AddChild(settings);
+        pinButton = IconButton("pin-button.svg", new(66, 66), "标记（按住 Alt 或点击）"); root.AddChild(pinButton);
+        root.MoveChild(pinButton, 2);
+        pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
+        pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
         emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
         phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
         status = LabelAt("", new(100, 6), new(512, 24), 14);
@@ -50,8 +56,15 @@ public partial class EmoteOverlay : CanvasLayer
         picker.AddChild(scroll);
         tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(78, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(tabsScroll);
-        settings.AddChild(LabelAt("分类设置 · 勾选启用 / ↑↓调整顺序", new(16, 10), new(438, 32), 20));
-        settingsScroll = new ScrollContainer { Position = new(16, 54), Size = new(438, 476), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        settings.AddChild(LabelAt("AstralEmotes · 设置", new(16, 10), new(340, 32), 22));
+        var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
+        keyButton = new Button { Text = "标记按键：" + tabs.State.PingKey, Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
+        keyButton.Pressed += () => { captureKey = true; keyButton.Text = "按下新按键（Esc 取消）"; };
+        settings.AddChild(LabelAt("消息距底部", new(16, 104), new(200, 32), 20));
+        var margin = new SpinBox { MinValue = 200, MaxValue = 600, Step = 10, Value = tabs.State.MessageBottomMargin, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(margin);
+        margin.ValueChanged += value => { tabs.State.MessageBottomMargin = (int)value; tabs.Save(); ArrangeMessages(false); };
+        settings.AddChild(LabelAt("分类 · 勾选启用 / ↑↓调整顺序", new(16, 148), new(438, 30), 18));
+        settingsScroll = new ScrollContainer { Position = new(16, 182), Size = new(438, 456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
         for (int i = 0; i < Phrases.Length; i++)
@@ -76,6 +89,7 @@ public partial class EmoteOverlay : CanvasLayer
             phrases.AddChild(button);
         }
         transport.Emote += ShowMessage;
+        transport.Ping += (sender, ping) => { if (PingTargets.Resolve(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
     }
     private static TextureButton IconButton(string file, Vector2 size, string tip)
     {
@@ -166,9 +180,16 @@ public partial class EmoteOverlay : CanvasLayer
         var label = new Label { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Text = text, Position = position, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size };
         label.AddThemeFontSizeOverride("font_size", fontSize); return label;
     }
-    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); dragging = false; }
+    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); dragging = captureKey = false; }
+    public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
     public override void _Input(InputEvent e)
     {
+        if (GetWindow().HasFocus() && captureKey && e is InputEventKey { Pressed: true, Echo: false } key)
+        {
+            if (key.Keycode != Key.Escape) { tabs.State.PingKey = key.Keycode.ToString(); tabs.Save(); }
+            captureKey = false; keyButton.Text = "标记按键：" + tabs.State.PingKey;
+            GetViewport().SetInputAsHandled(); return;
+        }
         if (!root.Visible || (!picker.Visible && !phrases.Visible && !settings.Visible)) return;
         if (e is InputEventKey { Keycode: Key.Escape, Pressed: true }) { CloseMenus(); GetViewport().SetInputAsHandled(); return; }
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse)
@@ -196,8 +217,10 @@ public partial class EmoteOverlay : CanvasLayer
         clock += delta;
         var run = RunManager.Instance;
         var current = SessionContext.Key;
-        if (!ReferenceEquals(current, lastRun)) { ClearMessages(); CloseMenus(); lastRun = current; }
-        root.Visible = current != null;
+        if (!ReferenceEquals(current, lastRun)) { ClearMessages(); CloseMenus(); pingOverlay.Cancel(); lastRun = current; }
+        root.Visible = current != null || settings.Visible;
+        emojiButton.Visible = phraseButton.Visible = pinButton.Visible = current != null && !settings.Visible;
+        pingOverlay.Visible = current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
         var viewport = GetViewport().GetVisibleRect().Size;
         float scale = Mathf.Min(viewport.X / 1920, viewport.Y / 1080);
         root.Scale = Vector2.One * scale;
@@ -211,10 +234,11 @@ public partial class EmoteOverlay : CanvasLayer
         }
         emojiButton.Position = new(size.X - 76, top);
         phraseButton.Position = new(size.X - 76, top + 94);
-        settingsButton.Position = new(size.X - 90, top + 168);
+        pinButton.Position = new(size.X - 76, top + 168);
+        pingOverlay.Size = size;
         picker.Position = new(size.X - picker.Size.X, 0);
         phrases.Position = new(size.X - phrases.Size.X, 0);
-        settings.Position = new(size.X - settings.Size.X, 0);
+        settings.Position = (size - settings.Size) / 2;
         if (layoutSize != size) { layoutSize = size; ArrangeMessages(false); }
         transport.Tick(clock);
         status.Text = $"分类 {tabs.State.Selected}  ·  已连接 {transport.PeerCount} 位队友";
@@ -225,6 +249,8 @@ public partial class EmoteOverlay : CanvasLayer
         }
     }
     private void ShowMessage(ulong sender, int id)
+        => ShowMessageCore(sender, id, null);
+    private void ShowMessageCore(ulong sender, int id, string? message)
     {
         var service = SessionContext.Service; var character = SessionContext.Character(sender);
         if (service == null || character == null) return;
@@ -244,8 +270,9 @@ public partial class EmoteOverlay : CanvasLayer
         }
         else
         {
-            row.AddChild(new SpeechBubble { Position = new(0, 6), Size = new(252, 53), Outline = true });
-            var text = LabelAt(Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), 22);
+            row.AddChild(new SpeechBubble { Position = new(0, 6), Size = new(252, message == null ? 53 : 74), Outline = true });
+            var text = LabelAt(message ?? Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), message == null ? 22 : 17);
+            if (message != null) { text.AutowrapMode = TextServer.AutowrapMode.WordSmart; text.Size = new(232, 55); }
             text.HorizontalAlignment = HorizontalAlignment.Center; text.AddThemeColorOverride("font_color", Colors.Black); row.AddChild(text);
             row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(280, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
             var label = LabelAt(name, new(252, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -256,14 +283,15 @@ public partial class EmoteOverlay : CanvasLayer
         // Put menus over messages as well as the vanilla top-right controls.
         root.MoveChild(picker, -1); root.MoveChild(phrases, -1);
         root.MoveChild(settings, -1);
-        while (messages.Count > 5 || (messages.Count > 1 && messages.Sum(x => x.Size.Y + 8) > layoutSize.Y - 280)) RemoveOldest();
+        root.MoveChild(pingOverlay, -1);
+        while (messages.Count > 5 || (messages.Count > 1 && messages.Sum(x => x.Size.Y + 8) > MessageBottom - 100)) RemoveOldest();
         expires = clock + 6;
-        row.Position = new(layoutSize.X - 380 + 30, layoutSize.Y - 140 - row.Size.Y);
+        row.Position = new(layoutSize.X - 380 + 30, MessageBottom - row.Size.Y);
         ArrangeMessages(true);
     }
     private void ArrangeMessages(bool animate)
     {
-        float y = layoutSize.Y - 140;
+        float y = MessageBottom;
         for (int i = messages.Count - 1; i >= 0; i--)
         {
             var row = messages[i]; y -= row.Size.Y;
@@ -277,5 +305,6 @@ public partial class EmoteOverlay : CanvasLayer
     }
     private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.QueueFree(); }
     private void ClearMessages() { while (messages.Count > 0) RemoveOldest(); }
-    public override void _ExitTree() => transport.Dispose();
+    private float MessageBottom => layoutSize.Y - Math.Clamp(tabs.State.MessageBottomMargin, 200, 600);
+    public override void _ExitTree() { Instance = null; transport.Dispose(); }
 }

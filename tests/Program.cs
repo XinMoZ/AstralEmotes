@@ -30,6 +30,21 @@ for (int i = 0; i < 10000; i++)
     Check(!Protocol.Decode(data, out _, out _, out _), "fuzz");
 }
 Console.WriteLine($"PASS: {checks} protocol checks");
+foreach (PingKind kind in Enum.GetValues<PingKind>())
+{
+    var ping = new PingSignal(kind, ulong.MaxValue, 1234, 4321);
+    Check(PingSignal.Decode(ping.Encode(99), out var decoded, out var nonce) && decoded == ping && nonce == 99, "ping roundtrip " + kind);
+    var invalid = ping.Encode(99); invalid[6] = 255; invalid[7] = 255;
+    Check(!PingSignal.Decode(invalid, out _, out _), "reject unknown ping kind");
+    Check(!PingSignal.Decode(ping.Encode(99).AsSpan(0, 39), out _, out _), "reject truncated ping");
+    Check(!Protocol.Decode(ping.Encode(99), out _, out _, out _), "old emote parser ignores context signal");
+}
+for (int i = 0; i < 10000; i++)
+{
+    var packet = new byte[random.Next(128)]; random.NextBytes(packet);
+    Check(!PingSignal.Decode(packet, out _, out _), "ping fuzz");
+}
+Console.WriteLine($"PASS: {checks} total codec checks (including context signals)");
 TransportTests.Regression.Run();
 var catalog = System.IO.Path.GetFullPath("assets/catalog.json");
 var settingsFile = System.IO.Path.GetFullPath("tests/obj/settings-check.json");
@@ -38,9 +53,18 @@ var settings = new TabSettings(catalog, settingsFile);
 Check(settings.State.Selected == "101", "default tab");
 var other = settings.State.Order[1]; settings.Select(other); settings.Move(other, -1); settings.Enable("101", false);
 var reopened = new TabSettings(catalog, settingsFile);
+reopened.State.PingKey = "F8"; reopened.State.MessageBottomMargin = 400; reopened.Save();
+var rebound = new TabSettings(catalog, settingsFile);
+Check(rebound.State.PingKey == "F8" && rebound.State.MessageBottomMargin == 400, "persist key and message margin");
 Check(reopened.State.Selected == other && reopened.State.Order[0] == other && !reopened.Enabled.Contains("101"), "persist selection order disabled");
 foreach (var tab in reopened.State.Order.ToArray()) reopened.Enable(tab, false);
 Check(!new TabSettings(catalog, settingsFile).Enabled.Any(), "all disabled persists");
 reopened.Enable("101", true); Check(reopened.State.Selected == "101", "reenable recovers selection");
 System.IO.File.Delete(settingsFile);
 Console.WriteLine("PASS: tab default, selection, order, enabled state, all-off and re-enable persist");
+string migrationRoot = Path.GetFullPath("tests/obj/migration");
+Directory.CreateDirectory(Path.Combine(migrationRoot, "SpireEmotes"));
+File.WriteAllText(Path.Combine(migrationRoot, "SpireEmotes", "settings.json"), "{\"Selected\":\"102\"}", new System.Text.UTF8Encoding(false));
+var migrated = new TabSettings(catalog, Path.Combine(migrationRoot, "AstralEmotes", "settings.json"));
+Check(migrated.State.Selected == "102" && migrated.State.PingKey == "Alt", "legacy settings migration");
+Console.WriteLine("PASS: legacy settings migrate and new settings persist");

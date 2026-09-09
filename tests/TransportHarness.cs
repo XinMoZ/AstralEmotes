@@ -112,13 +112,16 @@ namespace TransportTests
         public readonly EmoteTransport Transport = new();
         public readonly MegaCrit.Sts2.Core.Runs.RunManager Run;
         public readonly List<(ulong Sender, int Id)> Seen = new();
+        public readonly List<(ulong Sender, PingSignal Ping)> Pings = new();
         public Endpoint(ulong id)
         {
             Run = new() { NetService = new() { NetId = id } };
             Transport.Emote += (sender, emote) => Seen.Add((sender, emote));
+            Transport.Ping += (sender, ping) => Pings.Add((sender, ping));
         }
         public void Tick(double time) { Activate(); Transport.Tick(time); }
         public bool Send(int id) { Activate(); return Transport.Publish(id); }
+        public bool Send(PingSignal ping) { Activate(); return Transport.Publish(ping); }
         private void Activate() => MegaCrit.Sts2.Core.Runs.RunManager.Instance = Run;
         public void Dispose() { Activate(); Transport.Dispose(); }
     }
@@ -133,9 +136,14 @@ namespace TransportTests
             a.Tick(.1); a.Send(7); b.Tick(.1);
             if (!b.Seen.Contains((1UL, 7))) throw new Exception("REPRO: B never sent; A's first emote was silently dropped");
             Console.WriteLine("PASS: passive peer receives first emote immediately after handshake");
+            a.Tick(.65);
+            var ping = new PingSignal(PingKind.EnemyFocus, 77, 123, 456);
+            a.Send(ping); b.Tick(.66);
+            if (!b.Pings.Contains((1UL, ping))) throw new Exception("passive peer lost first contextual ping");
+            Console.WriteLine("PASS: contextual signal reaches passive peer with numeric identifiers unchanged");
             for (int i = 0; i < 30; i++)
             {
-                double time = 1 + i * .5;
+                double time = 1.2 + i * .5;
                 a.Tick(time); b.Tick(time); a.Tick(time + .01);
                 a.Send(i); b.Tick(time + .02);
                 if (!b.Seen.Contains((1UL, i))) throw new Exception("passive receiver lost message near heartbeat");
@@ -202,6 +210,16 @@ namespace TransportTests
             unconfirmedB.Tick(.3);
             if (unconfirmedB.Seen.Count != accepted) throw new Exception("untrusted signal reached renderer");
             Console.WriteLine("PASS: outsider, invalid ID, stale nonce and arbitrary text are rejected at receive boundary");
+            var contextPing = new PingSignal(PingKind.MapCaution, 5, 123, 0);
+            queue.Enqueue((999UL, contextPing.Encode(currentNonce)));
+            queue.Enqueue((1UL, contextPing.Encode(currentNonce ^ 1)));
+            var malformed = contextPing.Encode(currentNonce); malformed[6] = 255;
+            queue.Enqueue((1UL, malformed));
+            unconfirmedB.Tick(.4);
+            if (unconfirmedB.Pings.Count != 0) throw new Exception("untrusted contextual signal reached renderer");
+            unconfirmedA.Tick(.7); unconfirmedA.Send(contextPing); unconfirmedB.Tick(.71);
+            if (!unconfirmedB.Pings.Contains((1UL, contextPing))) throw new Exception("valid ping rejected after invalid traffic");
+            Console.WriteLine("PASS: context packets reject outsiders, stale nonce and invalid kinds without disabling valid traffic");
         }
     }
 }
