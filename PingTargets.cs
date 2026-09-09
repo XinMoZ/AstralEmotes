@@ -143,7 +143,10 @@ public static class PingTargets
             if (ping.Model != 0 || run.GetPlayer(ping.Target) is not { } target) return null;
             if (sender == ping.Target) return ping.Kind switch { PingKind.Heal => "请求治疗", PingKind.Cards => "请求给牌", _ => "请求能量" };
             string name = PlatformUtil.GetPlayerNameRaw(SessionContext.Service!.Platform, target.NetId);
-            return new(ping.Kind == PingKind.Heal ? "准备治疗" : "", name, ping.Kind switch { PingKind.Cards => $"有{target.PlayerCombatState?.Hand.Cards.Count ?? 0}手牌", PingKind.Energy => $"有{target.PlayerCombatState?.Energy ?? 0}能量", _ => "" }, target.Character.MapDrawingColor);
+            if (ping.Kind == PingKind.Heal) return new("准备治疗", name, "", target.Character.MapDrawingColor);
+            if (target.PlayerCombatState is not { } targetState) return null;
+            string count = ping.Kind == PingKind.Cards ? targetState.Hand.Cards.Count.ToString() : targetState.Energy.ToString();
+            return new PingText("") { Parts = [new(name, target.Character.MapDrawingColor), new("有"), new(count, PingText.Yellow), new(ping.Kind == PingKind.Cards ? "手牌" : "能量")] };
         }
         if (ping.Kind is PingKind.SelfPower or PingKind.EnemyPower)
         {

@@ -13,13 +13,13 @@ public sealed record PingText(string Prefix, string Name = "", string Suffix = "
     public string[] Lines => MessageLayout.Lines(Plain);
     public void Fill(RichTextLabel label, Color baseColor)
     {
-        label.Clear(); label.PushParagraph(HorizontalAlignment.Center);
+        label.Clear(); label.PushParagraph(HorizontalAlignment.Center); label.PushColor(baseColor);
         var parts = Segments.ToArray(); int offset = 0;
         string[] lines = Lines;
         for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
         {
             string line = lines[lineIndex];
-            bool truncated = lineIndex == 1 && line.EndsWith("......") && string.Concat(lines).Length < Plain.Length;
+            bool truncated = lineIndex == 1 && line.EndsWith("......") && string.Concat(lines) != Plain.Replace('\r', ' ').Replace('\n', ' ');
             int length = line.Length - (truncated ? 6 : 0), end = offset + length, start = 0;
             foreach (var part in parts)
             {
@@ -37,7 +37,7 @@ public sealed record PingText(string Prefix, string Name = "", string Suffix = "
             offset += length;
             if (lineIndex + 1 < lines.Length) label.AddText("\n");
         }
-        label.Pop();
+        label.Pop(); label.Pop();
     }
     public static RichTextLabel Label(Vector2 size)
     {

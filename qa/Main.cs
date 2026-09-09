@@ -84,7 +84,15 @@ public partial class Main : Node
   if(richMessage.GetThemeFontSize("normal_font_size")!=22 || richMessage.GetParsedText()!="我有打击+") throw new Exception("ping typography/text mismatch");
   new PingText("准备治疗", "[color=red]用户名[/color]", "", Colors.Green).Fill(richMessage,Colors.Black);
   if(richMessage.GetParsedText().Replace("\n", "")!="准备治疗[color=red]用户名[/color]") throw new Exception("name was interpreted as markup");
-  var silhouette = new Node2D { Position=new(700,720) }; AddChild(silhouette);
+  foreach (var text in new[] { new string('字', 27), new string('字', 45), new string('a', 41) })
+  {
+   var longMessage = new PingText("", text, "", Colors.Yellow);
+   longMessage.Fill(richMessage, Colors.Black);
+   if(richMessage.GetParsedText()!=string.Join("\n",longMessage.Lines)) throw new Exception("truncated styled text mismatch");
+   showCore.Invoke(overlay,[1UL,Protocol.EmoteCount,longMessage]);
+  }
+  colored.Fill(richMessage, Colors.Black);
+  await Frames(4); await Capture("wrapped-messages");  var silhouette = new Node2D { Position=new(700,720) }; AddChild(silhouette);
   using var partImage = Image.CreateEmpty(80,80,false,Image.Format.Rgba8); partImage.Fill(Colors.White);
   var partTexture = ImageTexture.CreateFromImage(partImage);
   silhouette.AddChild(new Sprite2D { Texture=partTexture,Centered=false,Modulate=new Color("225599") });
