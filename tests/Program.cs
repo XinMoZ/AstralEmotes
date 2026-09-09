@@ -4,6 +4,14 @@ int checks = 0;
 var legacy = Protocol.Encode(2, 1, 1); legacy[4] = 1;
 if (Protocol.Decode(legacy, out _, out _, out _)) throw new Exception("legacy protocol must not map to new artwork");
 void Check(bool value, string name) { checks++; if (!value) throw new Exception(name); }
+foreach (var text in new[] { new string('a',40), new string('a',41), new string('中',14), new string('中',40), "角色😀名字" + new string('字',30), "e\u0301" + new string('b',90) })
+{
+    var lines = MessageLayout.Lines(text);
+    Check(lines.Length <= 2 && lines.All(x => System.Text.Encoding.UTF8.GetByteCount(x) <= 40), "two bounded UTF8 lines");
+    if (System.Text.Encoding.UTF8.GetByteCount(text) <= 40) Check(lines.Length == 1 && lines[0] == text, "single line preserved");
+    else if (System.Text.Encoding.UTF8.GetByteCount(text) > 80) Check(lines[1].EndsWith("......"), "truncation suffix");
+    else Check(string.Concat(lines) == text, "balanced lines preserve text");
+}
 for (ushort id = 0; id < Protocol.Count; id++)
 {
     var packet = Protocol.Encode(2, id, ulong.MaxValue);

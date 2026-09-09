@@ -266,32 +266,23 @@ public partial class EmoteOverlay : CanvasLayer
             label.Visible = showName;
             label.AddThemeColorOverride("font_color", character.MapDrawingColor);
             label.HorizontalAlignment = HorizontalAlignment.Right;
-            label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5);
+            label.AddThemeColorOverride("font_outline_color", Colors.White); label.AddThemeConstantOverride("outline_size", 2);
             row.AddChild(label);
         }
         else
         {
-            var bubble = new SpeechBubble { Position = new(0, 6), Size = new(252, message == null ? 53 : 102), Outline = true }; row.AddChild(bubble);
-            if (message != null)
-            {
-                var rich = PingText.Label(new(232, 86)); rich.Position = new(8, 9); row.AddChild(rich); message.Fill(rich, Colors.Black);
-                Callable.From(() =>
-                {
-                    if (!GodotObject.IsInstanceValid(row) || row.IsQueuedForDeletion()) return;
-                    float content = Math.Max(38, rich.GetContentHeight()); rich.Size = new(232, content);
-                    bubble.Size = new(252, content + 15); bubble.QueueRedraw(); row.Size = new(364, Math.Max(94, content + 29)); ArrangeMessages(false);
-                }).CallDeferred();
-            }
-            else
-            {
-                var text = LabelAt(Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), 22);
-                text.HorizontalAlignment = HorizontalAlignment.Center; text.AddThemeColorOverride("font_color", Colors.Black); row.AddChild(text);
-            }
-            row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(280, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
-            var label = LabelAt(name, new(252, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
+            message ??= new PingText(Phrases[id - Protocol.EmoteCount]);
+            var rich = PingText.Label(new(232, 86));
+            float width = Math.Max(96, message.Lines.Max(line => rich.GetThemeFont("normal_font").GetStringSize(line, HorizontalAlignment.Left, -1, 22).X) + 24);
+            float height = Math.Max(38, message.Lines.Length * 30);
+            var bubble = new SpeechBubble { Position = new(0, 6), Size = new(width, height + 15), Outline = true }; row.AddChild(bubble);
+            rich.Position = new(8, 9); rich.Size = new(width - 16, height); row.AddChild(rich); message.Fill(rich, Colors.Black);
+            row.Size = new(width + 112, Math.Max(94, height + 29));
+            row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(width + 28, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
+            var label = LabelAt(name, new(width, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
             label.Visible = showName;
             label.AddThemeColorOverride("font_color", character.MapDrawingColor);
-            label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5); row.AddChild(label);
+            label.AddThemeColorOverride("font_outline_color", Colors.White); label.AddThemeConstantOverride("outline_size", 2); row.AddChild(label);
         }
         root.AddChild(row); messages.Add(row);
         // Put menus over messages as well as the vanilla top-right controls.
@@ -300,7 +291,7 @@ public partial class EmoteOverlay : CanvasLayer
         root.MoveChild(pingOverlay, -1);
         while (messages.Count > 5 || (messages.Count > 1 && messages.Sum(x => x.Size.Y + 8) > MessageBottom - 100)) RemoveOldest();
         expires = clock + 6;
-        row.Position = new(layoutSize.X - 380 + 30, MessageBottom - row.Size.Y);
+        row.Position = new(layoutSize.X - 100 - row.Size.X + 30, MessageBottom - row.Size.Y);
         ArrangeMessages(true);
     }
     private void ArrangeMessages(bool animate)
@@ -309,7 +300,7 @@ public partial class EmoteOverlay : CanvasLayer
         for (int i = messages.Count - 1; i >= 0; i--)
         {
             var row = messages[i]; y -= row.Size.Y;
-            var position = new Vector2(layoutSize.X - 380, y); y -= 8;
+            var position = new Vector2(layoutSize.X - 100 - row.Size.X, y); y -= 8;
             row.Modulate = Colors.White;
             if (motions.Remove(row, out var old)) old.Kill();
             if (!animate) { row.Position = position; continue; }
