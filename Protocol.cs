@@ -6,7 +6,7 @@ namespace AstralEmotes;
 public static class Protocol
 {
     public const int EmoteCount = 483;
-    public const int Count = EmoteCount + 10;
+    public const int Count = EmoteCount + 16;
     public const int Size = 16;
     public static byte[] Encode(byte kind, ushort emote, ulong nonce)
     {

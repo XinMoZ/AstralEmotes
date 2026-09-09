@@ -7,7 +7,7 @@ namespace AstralEmotes;
 
 public partial class EmoteOverlay : CanvasLayer
 {
-    public static readonly string[] Phrases = ["真是精彩！", "打得不错～", "看我的连招！", "抱歉～", "怎么会这样！", "快点行动啊～", "谢谢！", "加个好友吧", "没关系", "OK"];
+    public static readonly string[] Phrases = ["真是精彩！", "打得不错～", "看我的连招！", "抱歉～", "怎么会这样！", "快点行动啊～", "谢谢！", "加个好友吧", "没关系", "OK", "集火Boss", "先清理小怪", "我来收残血", "不需要治疗", "优先清除怪物强化", "请帮忙分担伤害"];
     private readonly EmoteTransport transport = new();
     private Control root = null!;
     private Panel picker = null!, phrases = null!;
@@ -41,7 +41,7 @@ public partial class EmoteOverlay : CanvasLayer
         phraseButton = IconButton("phrase-button.svg", new(66, 66), "定型文");
         root.AddChild(emojiButton); root.AddChild(phraseButton);
         tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
-        picker = Menu(new(628, 362)); phrases = Menu(new(332, 508));
+        picker = Menu(new(628, 362)); phrases = Menu(new(332, 796));
         root.AddChild(picker); root.AddChild(phrases);
         settings = Menu(new(470, 660)); root.AddChild(settings);
         pinButton = IconButton("pin-button.svg", new(66, 66), "标记（按 Alt 切换或点击）"); root.AddChild(pinButton);
@@ -127,11 +127,11 @@ public partial class EmoteOverlay : CanvasLayer
         var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 8); tabsScroll.AddChild(list);
         foreach (string id in tabs.Enabled)
         {
-            var cell = new Panel { CustomMinimumSize = new(64, 66), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"分类 {id} · {tabs.Groups[id].Count} 个" };
+            var cell = new Panel { CustomMinimumSize = new(64, 82), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"{tabs.Name(id)} · {tabs.Groups[id].Count} 个" };
             var box = Box(new("222222"), 10, 3); box.BorderColor = new(id == tabs.State.Selected ? "eeeeee" : "898989");
             cell.AddThemeStyleboxOverride("panel", box);
             cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(5, 2), Size = new(54, 48), ClipArea = tabsScroll });
-            var number = LabelAt(id, new(4, 47), new(56, 17), 12); number.HorizontalAlignment = HorizontalAlignment.Center; cell.AddChild(number);
+            var number = LabelAt(tabs.Name(id), new(4, 47), new(56, 32), 10); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
             list.AddChild(cell);
             cell.GuiInput += e =>
             {
@@ -150,8 +150,8 @@ public partial class EmoteOverlay : CanvasLayer
         foreach (string id in tabs.State.Order)
         {
             var row = new HBoxContainer { CustomMinimumSize = new(410, 54) }; list.AddChild(row);
-            var enabled = new CheckBox { Text = id, ButtonPressed = !tabs.State.Disabled.Contains(id), CustomMinimumSize = new(116, 50) };
-            row.AddChild(enabled);
+            var enabled = new CheckBox { Text = tabs.Name(id), TooltipText = tabs.Name(id), ButtonPressed = !tabs.State.Disabled.Contains(id), CustomMinimumSize = new(116, 50) };
+            enabled.AddThemeFontSizeOverride("font_size", 14); enabled.ClipText = true; row.AddChild(enabled);
             row.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], CustomMinimumSize = new(52, 50), ClipArea = settingsScroll });
             var count = LabelAt($"{tabs.Groups[id].Count} 个", Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
             foreach (int direction in new[] { -1, 1 })
@@ -241,7 +241,7 @@ public partial class EmoteOverlay : CanvasLayer
         settings.Position = (size - settings.Size) / 2;
         if (layoutSize != size) { layoutSize = size; ArrangeMessages(false); }
         transport.Tick(clock);
-        status.Text = $"分类 {tabs.State.Selected}  ·  已连接 {transport.PeerCount} 位队友";
+        status.Text = $"{tabs.Name(tabs.State.Selected)}  ·  已连接 {transport.PeerCount} 位队友";
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();

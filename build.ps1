@@ -18,6 +18,11 @@ try {
     Copy-Item -LiteralPath '.godot/mono/temp/bin/Release/AstralEmotes.dll' -Destination $destination
     Copy-Item -LiteralPath 'AstralEmotes.json' -Destination $destination
     Copy-Item -LiteralPath 'README.md' -Destination $destination
+    # Remove obsolete generated assets from the staging directory when upgrading the catalog.
+    $assetDestination = [IO.Path]::GetFullPath((Join-Path $destination 'assets'))
+    $expectedDestination = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'dist/AstralEmotes/assets'))
+    if ($assetDestination -ne $expectedDestination) { throw 'Unexpected asset destination' }
+    Get-ChildItem -LiteralPath $assetDestination -File | Where-Object { $_.Name -match '^emote_\d+\.(png|json)$' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot ('assets/' + $_.Name))) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
     $version = (Get-Content -LiteralPath 'AstralEmotes.json' -Encoding UTF8 | ConvertFrom-Json).version
     Compress-Archive -Path $destination -DestinationPath "dist/AstralEmotes-$version.zip" -Force

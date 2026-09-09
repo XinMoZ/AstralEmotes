@@ -10,8 +10,19 @@ public partial class EmoteArt : Control
     private double[] durations = [1000];
     private double elapsed;
     private bool loaded;
+    private static Dictionary<int, int>? aliases;
+    private static int ResolveAsset(int id)
+    {
+        if (aliases == null)
+        {
+            using var catalog = JsonDocument.Parse(System.IO.File.ReadAllText(AssetPath("catalog.json"), System.Text.Encoding.UTF8));
+            aliases = catalog.RootElement.EnumerateArray().Where(x => x.TryGetProperty("alias", out _)).ToDictionary(x => x.GetProperty("id").GetInt32(), x => x.GetProperty("alias").GetInt32());
+        }
+        return aliases.GetValueOrDefault(id, id);
+    }
     public static string AssetPath(string file)
     {
+        if (file.StartsWith("emote_") && int.TryParse(System.IO.Path.GetFileNameWithoutExtension(file)[6..], out int id)) file = $"emote_{ResolveAsset(id):000}" + System.IO.Path.GetExtension(file);
 #if UI_QA
         return ProjectSettings.GlobalizePath("res://../assets/" + file);
 #else

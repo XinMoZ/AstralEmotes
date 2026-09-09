@@ -16,15 +16,20 @@ public sealed class TabSettings
     private readonly string path;
     public Saved State { get; private set; } = new();
     public Dictionary<string, List<int>> Groups { get; } = new();
+    private Dictionary<string, string> names = new();
+    public string Name(string id) => names.GetValueOrDefault(id, id);
     public IEnumerable<string> Enabled => State.Order.Where(x => !State.Disabled.Contains(x));
     public TabSettings(string catalogPath, string settingsPath)
     {
         path = settingsPath;
         string legacy = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path))!, "SpireEmotes", "settings.json");
         if (!File.Exists(path) && File.Exists(legacy)) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.Copy(legacy, path); }
+        string namesPath = Path.Combine(Path.GetDirectoryName(catalogPath)!, "character_names.json");
+        if (File.Exists(namesPath)) names = JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(namesPath, Encoding.UTF8)) ?? new();
         using var catalog = JsonDocument.Parse(File.ReadAllText(catalogPath, Encoding.UTF8));
         foreach (var item in catalog.RootElement.EnumerateArray())
         {
+            if (item.TryGetProperty("alias", out _)) continue;
             var match = Regex.Match(item.GetProperty("source").GetString() ?? "", @"^UT Item Emoji (\d+) ");
             if (!match.Success) continue;
             string group = match.Groups[1].Value;

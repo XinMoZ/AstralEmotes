@@ -137,7 +137,8 @@
   {
     "id": 27,
     "source": "UT Item Emoji 102 10.png",
-    "frames": 40
+    "frames": 40,
+    "alias": 26
   },
   {
     "id": 28,
@@ -157,7 +158,8 @@
   {
     "id": 31,
     "source": "UT Item Emoji 102 12.png",
-    "frames": 59
+    "frames": 59,
+    "alias": 30
   },
   {
     "id": 32,
@@ -167,7 +169,8 @@
   {
     "id": 33,
     "source": "UT Item Emoji 102 13.png",
-    "frames": 40
+    "frames": 40,
+    "alias": 32
   },
   {
     "id": 34,
@@ -177,7 +180,8 @@
   {
     "id": 35,
     "source": "UT Item Emoji 102 14.png",
-    "frames": 20
+    "frames": 20,
+    "alias": 34
   },
   {
     "id": 36,
@@ -187,7 +191,8 @@
   {
     "id": 37,
     "source": "UT Item Emoji 102 15.png",
-    "frames": 33
+    "frames": 33,
+    "alias": 36
   },
   {
     "id": 38,
@@ -477,7 +482,8 @@
   {
     "id": 95,
     "source": "UT Item Emoji 106 09.png",
-    "frames": 11
+    "frames": 11,
+    "alias": 94
   },
   {
     "id": 96,
@@ -492,7 +498,8 @@
   {
     "id": 98,
     "source": "UT Item Emoji 106 11.png",
-    "frames": 30
+    "frames": 30,
+    "alias": 97
   },
   {
     "id": 99,
@@ -507,7 +514,8 @@
   {
     "id": 101,
     "source": "UT Item Emoji 106 13.png",
-    "frames": 20
+    "frames": 20,
+    "alias": 100
   },
   {
     "id": 102,
@@ -917,7 +925,8 @@
   {
     "id": 183,
     "source": "UT Item Emoji 112 12.png",
-    "frames": 20
+    "frames": 20,
+    "alias": 182
   },
   {
     "id": 184,
@@ -927,7 +936,8 @@
   {
     "id": 185,
     "source": "UT Item Emoji 112 13.png",
-    "frames": 27
+    "frames": 27,
+    "alias": 184
   },
   {
     "id": 186,
@@ -937,7 +947,8 @@
   {
     "id": 187,
     "source": "UT Item Emoji 112 14.png",
-    "frames": 16
+    "frames": 16,
+    "alias": 186
   },
   {
     "id": 188,
@@ -947,7 +958,8 @@
   {
     "id": 189,
     "source": "UT Item Emoji 112 15.png",
-    "frames": 24
+    "frames": 24,
+    "alias": 188
   },
   {
     "id": 190,
@@ -1972,7 +1984,8 @@
   {
     "id": 394,
     "source": "UT Item Emoji 126 10.png",
-    "frames": 12
+    "frames": 12,
+    "alias": 393
   },
   {
     "id": 395,
@@ -2057,7 +2070,8 @@
   {
     "id": 411,
     "source": "UT Item Emoji 127 13.png",
-    "frames": 40
+    "frames": 40,
+    "alias": 410
   },
   {
     "id": 412,
@@ -2072,7 +2086,8 @@
   {
     "id": 414,
     "source": "UT Item Emoji 127 15.png",
-    "frames": 20
+    "frames": 20,
+    "alias": 413
   },
   {
     "id": 415,

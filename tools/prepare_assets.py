@@ -10,9 +10,15 @@ output.mkdir(exist_ok=True)
 files = sorted(p for p in source.iterdir() if p.suffix.lower() in ('.png', '.gif'))
 assert len(files) == 483, f'Expected 483, found {len(files)}'
 catalog = []
+gifs = {p.stem: i for i, p in enumerate(files) if p.suffix.lower() == ".gif"}
 for index, path in enumerate(files):
     stem = f'emote_{index:03}'
     with Image.open(path) as im:
+        if path.suffix.lower() == '.png' and getattr(im, 'n_frames', 1) > 1 and path.stem in gifs:
+            catalog.append(dict(id=index, source=path.name, frames=im.n_frames, alias=gifs[path.stem]))
+            for ext in ('png', 'json'):
+                (output / (stem + '.' + ext)).unlink(missing_ok=True)
+            continue
         width, height = im.size
         if getattr(im, 'n_frames', 1) > 1:
             scale = min(1, 192 / max(width, height))
