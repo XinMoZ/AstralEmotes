@@ -1,0 +1,281 @@
+using Godot;
+using MegaCrit.Sts2.Core.Nodes;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Platform;
+using MegaCrit.Sts2.Core.Runs;
+namespace AstralEmotes;
+
+public partial class EmoteOverlay : CanvasLayer
+{
+    public static readonly string[] Phrases = ["真是精彩！", "打得不错～", "看我的连招！", "抱歉～", "怎么会这样！", "快点行动啊～", "谢谢！", "加个好友吧", "没关系", "OK"];
+    private readonly EmoteTransport transport = new();
+    private Control root = null!;
+    private Panel picker = null!, phrases = null!;
+    private ScrollContainer scroll = null!;
+    private ScrollContainer tabsScroll = null!, settingsScroll = null!;
+    private ScrollContainer? dragScroll;
+    private TabSettings tabs = null!;
+    private Panel settings = null!;
+    private Button settingsButton = null!;
+    private TextureButton emojiButton = null!, phraseButton = null!;
+    private Label status = null!;
+    private readonly List<Control> messages = new();
+    private readonly Dictionary<Control, Tween> motions = new();
+    private object? lastRun;
+    private Vector2 layoutSize;
+    private double clock, expires;
+    private bool dragging, moved;
+    private Vector2 dragStart;
+    private int scrollStart;
+    public override void _Ready()
+    {
+        Layer = 30; ProcessMode = ProcessModeEnum.Always;
+        root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        AddChild(root);
+        emojiButton = IconButton("emoji-button.svg", new(66, 87), "表情");
+        phraseButton = IconButton("phrase-button.svg", new(66, 66), "定型文");
+        root.AddChild(emojiButton); root.AddChild(phraseButton);
+        tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
+        picker = Menu(new(628, 362)); phrases = Menu(new(332, 508));
+        root.AddChild(picker); root.AddChild(phrases);
+        settings = Menu(new(470, 550)); root.AddChild(settings);
+        settingsButton = new Button { Text = "分类设置", Size = new(80, 30) }; root.AddChild(settingsButton);
+        root.MoveChild(settingsButton, 2);
+        settingsButton.Pressed += () => { bool show = !settings.Visible; CloseMenus(); settings.Visible = show; BuildSettings(); };
+        emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
+        phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
+        status = LabelAt("", new(100, 6), new(512, 24), 14);
+        picker.AddChild(status);
+        scroll = new ScrollContainer { Position = new(100, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        picker.AddChild(scroll);
+        tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(78, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        picker.AddChild(tabsScroll);
+        settings.AddChild(LabelAt("分类设置 · 勾选启用 / ↑↓调整顺序", new(16, 10), new(438, 32), 20));
+        settingsScroll = new ScrollContainer { Position = new(16, 54), Size = new(438, 476), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        settings.AddChild(settingsScroll);
+        BuildTabs(); BuildGrid();
+        for (int i = 0; i < Phrases.Length; i++)
+        {
+            int id = Protocol.EmoteCount + i;
+            var button = new Button { Position = new(20, 12 + i * 48), Size = new(292, 44) };
+            button.AddThemeColorOverride("font_color", Colors.Black);
+            button.AddThemeColorOverride("font_hover_color", Colors.Black);
+            button.AddThemeColorOverride("font_pressed_color", Colors.Black);
+            button.AddThemeFontSizeOverride("font_size", 22);
+            button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+            button.AddThemeStyleboxOverride("hover", new StyleBoxEmpty());
+            button.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
+            var bubble = new SpeechBubble { Size = new(292, 44), Outline = true, Fill = new("f1f1ef") };
+            button.AddChild(bubble);
+            var phrase = LabelAt(Phrases[i], new(8, 1), new(276, 32), 22);
+            phrase.HorizontalAlignment = HorizontalAlignment.Center; phrase.AddThemeColorOverride("font_color", Colors.Black);
+            button.AddChild(phrase);
+            button.MouseEntered += () => { bubble.Fill = new("d9e9ef"); bubble.QueueRedraw(); };
+            button.MouseExited += () => { bubble.Fill = new("f1f1ef"); bubble.QueueRedraw(); };
+            button.Pressed += () => { if (transport.Publish(id)) CloseMenus(); };
+            phrases.AddChild(button);
+        }
+        transport.Emote += ShowMessage;
+    }
+    private static TextureButton IconButton(string file, Vector2 size, string tip)
+    {
+        using var image = new Image();
+        var error = image.LoadSvgFromString(System.IO.File.ReadAllText(EmoteArt.AssetPath(file), System.Text.Encoding.UTF8));
+        if (error != Error.Ok) GD.PushWarning($"[AstralEmotes] SVG load: {error}");
+        return new TextureButton { TextureNormal = ImageTexture.CreateFromImage(image), IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered, Size = size, TooltipText = tip };
+    }
+    private static void ClearChildren(Node node)
+    {
+        foreach (var child in node.GetChildren()) { node.RemoveChild(child); child.QueueFree(); }
+    }
+    private void BuildGrid()
+    {
+        ClearChildren(scroll); scroll.ScrollVertical = 0;
+        var grid = new GridContainer { Columns = 4 };
+        grid.AddThemeConstantOverride("h_separation", 4); grid.AddThemeConstantOverride("v_separation", 8);
+        scroll.AddChild(grid);
+        if (!tabs.Groups.TryGetValue(tabs.State.Selected, out var ids)) return;
+        foreach (int selected in ids)
+        {
+            var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"表情 {selected + 1}" };
+            cell.AddChild(new EmoteArt { EmoteId = selected, Position = new(10, 0), Size = new(100, 100), ClipArea = scroll });
+            grid.AddChild(cell);
+            cell.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } && !moved)
+                    if (transport.Publish(selected)) CloseMenus();
+            };
+        }
+    }
+    private void BuildTabs()
+    {
+        int offset = tabsScroll.ScrollVertical; ClearChildren(tabsScroll);
+        var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 8); tabsScroll.AddChild(list);
+        foreach (string id in tabs.Enabled)
+        {
+            var cell = new Panel { CustomMinimumSize = new(64, 66), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"分类 {id} · {tabs.Groups[id].Count} 个" };
+            var box = Box(new("222222"), 10, 3); box.BorderColor = new(id == tabs.State.Selected ? "eeeeee" : "898989");
+            cell.AddThemeStyleboxOverride("panel", box);
+            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(5, 2), Size = new(54, 48), ClipArea = tabsScroll });
+            var number = LabelAt(id, new(4, 47), new(56, 17), 12); number.HorizontalAlignment = HorizontalAlignment.Center; cell.AddChild(number);
+            list.AddChild(cell);
+            cell.GuiInput += e =>
+            {
+                if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } && !moved)
+                {
+                    tabs.Select(id); BuildGrid(); BuildTabs();
+                }
+            };
+        }
+        Callable.From(() => tabsScroll.ScrollVertical = offset).CallDeferred();
+    }
+    private void BuildSettings()
+    {
+        int offset = settingsScroll.ScrollVertical; ClearChildren(settingsScroll);
+        var list = new VBoxContainer(); settingsScroll.AddChild(list);
+        foreach (string id in tabs.State.Order)
+        {
+            var row = new HBoxContainer { CustomMinimumSize = new(410, 54) }; list.AddChild(row);
+            var enabled = new CheckBox { Text = id, ButtonPressed = !tabs.State.Disabled.Contains(id), CustomMinimumSize = new(116, 50) };
+            row.AddChild(enabled);
+            row.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], CustomMinimumSize = new(52, 50), ClipArea = settingsScroll });
+            var count = LabelAt($"{tabs.Groups[id].Count} 个", Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
+            foreach (int direction in new[] { -1, 1 })
+            {
+                var arrow = new Button { Text = direction == -1 ? "↑" : "↓", CustomMinimumSize = new(54, 48), Disabled = direction == -1 ? id == tabs.State.Order[0] : id == tabs.State.Order[^1] };
+                row.AddChild(arrow);
+                arrow.Pressed += () => { tabs.Move(id, direction); BuildTabs(); BuildSettings(); };
+            }
+            enabled.Toggled += value => { tabs.Enable(id, value); BuildTabs(); BuildGrid(); if (!tabs.Enabled.Any()) picker.Hide(); };
+        }
+        Callable.From(() => settingsScroll.ScrollVertical = offset).CallDeferred();
+    }
+    private static StyleBoxFlat Box(Color color, int radius, int border = 0) => new()
+    {
+        BgColor = color, CornerRadiusBottomLeft = radius, CornerRadiusBottomRight = radius,
+        CornerRadiusTopLeft = radius, CornerRadiusTopRight = radius, BorderColor = Colors.Black,
+        BorderWidthLeft = border, BorderWidthRight = border, BorderWidthTop = border, BorderWidthBottom = border
+    };
+    private static Panel Menu(Vector2 size)
+    {
+        var panel = new Panel { Size = size, Visible = false };
+        panel.AddThemeStyleboxOverride("panel", Box(new("222222"), 24)); return panel;
+    }
+    private static Label LabelAt(string text, Vector2 position, Vector2 size, int fontSize)
+    {
+        var label = new Label { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Text = text, Position = position, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size };
+        label.AddThemeFontSizeOverride("font_size", fontSize); return label;
+    }
+    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); dragging = false; }
+    public override void _Input(InputEvent e)
+    {
+        if (!root.Visible || (!picker.Visible && !phrases.Visible && !settings.Visible)) return;
+        if (e is InputEventKey { Keycode: Key.Escape, Pressed: true }) { CloseMenus(); GetViewport().SetInputAsHandled(); return; }
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } mouse)
+        {
+            if (mouse.Pressed)
+            {
+                moved = false; dragStart = root.GetGlobalMousePosition();
+                dragScroll = new[] { scroll, tabsScroll, settingsScroll }.FirstOrDefault(x => x.IsVisibleInTree() && x.GetGlobalRect().HasPoint(dragStart));
+                dragging = dragScroll != null;
+                scrollStart = dragScroll?.ScrollVertical ?? 0;
+                var open = picker.Visible ? picker : settings.Visible ? settings : phrases;
+                if (!open.GetGlobalRect().HasPoint(dragStart)) { CloseMenus(); GetViewport().SetInputAsHandled(); }
+            }
+            else { dragging = false; if (moved) GetViewport().SetInputAsHandled(); }
+        }
+        if (e is InputEventMouseMotion && dragging)
+        {
+            float dy = (root.GetGlobalMousePosition().Y - dragStart.Y) / root.Scale.Y;
+            if (Mathf.Abs(dy) > 6) moved = true;
+            if (moved && dragScroll != null) { dragScroll.ScrollVertical = scrollStart - (int)dy; GetViewport().SetInputAsHandled(); }
+        }
+    }
+    public override void _Process(double delta)
+    {
+        clock += delta;
+        var run = RunManager.Instance;
+        var current = SessionContext.Key;
+        if (!ReferenceEquals(current, lastRun)) { ClearMessages(); CloseMenus(); lastRun = current; }
+        root.Visible = current != null;
+        var viewport = GetViewport().GetVisibleRect().Size;
+        float scale = Mathf.Min(viewport.X / 1920, viewport.Y / 1080);
+        root.Scale = Vector2.One * scale;
+        var size = viewport / scale; root.Size = size;
+        float top = 100;
+        var bar = NRun.Instance?.GlobalUi.TopBar;
+        if (bar != null)
+        {
+            foreach (var button in new Control[] { bar.Map, bar.Pause })
+                if (GodotObject.IsInstanceValid(button)) top = Mathf.Max(top, (button.GetGlobalTransformWithCanvas() * button.Size).Y / scale + 12);
+        }
+        emojiButton.Position = new(size.X - 76, top);
+        phraseButton.Position = new(size.X - 76, top + 94);
+        settingsButton.Position = new(size.X - 90, top + 168);
+        picker.Position = new(size.X - picker.Size.X, 0);
+        phrases.Position = new(size.X - phrases.Size.X, 0);
+        settings.Position = new(size.X - settings.Size.X, 0);
+        if (layoutSize != size) { layoutSize = size; ArrangeMessages(false); }
+        transport.Tick(clock);
+        status.Text = $"分类 {tabs.State.Selected}  ·  已连接 {transport.PeerCount} 位队友";
+        if (messages.Count > 0)
+        {
+            if (clock >= expires) ClearMessages();
+            else foreach (var row in messages) row.Modulate = new Color(1, 1, 1, (float)Math.Clamp((expires - clock) / .5, 0, 1));
+        }
+    }
+    private void ShowMessage(ulong sender, int id)
+    {
+        var service = SessionContext.Service; var character = SessionContext.Character(sender);
+        if (service == null || character == null) return;
+        bool showName = service.Type.IsMultiplayer();
+        string name = showName ? PlatformUtil.GetPlayerNameRaw(service.Platform, sender) : "";
+        var row = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(364, id < Protocol.EmoteCount ? 198 : 94) };
+        if (id < Protocol.EmoteCount)
+        {
+            var bubble = new SpeechBubble { Position = new(186, 0), Size = new(156, 166), Fill = character.MapDrawingColor };
+            row.AddChild(bubble);
+            bubble.AddChild(new EmoteArt { EmoteId = id, Position = new(3, 3), Size = new(150, 150) });
+            var label = LabelAt(name, new(144, 167), new(212, 28), 18);
+            label.Visible = showName;
+            label.HorizontalAlignment = HorizontalAlignment.Right;
+            label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5);
+            row.AddChild(label);
+        }
+        else
+        {
+            row.AddChild(new SpeechBubble { Position = new(0, 6), Size = new(252, 53), Outline = true });
+            var text = LabelAt(Phrases[id - Protocol.EmoteCount], new(8, 9), new(232, 38), 22);
+            text.HorizontalAlignment = HorizontalAlignment.Center; text.AddThemeColorOverride("font_color", Colors.Black); row.AddChild(text);
+            row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(280, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
+            var label = LabelAt(name, new(252, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
+            label.Visible = showName;
+            label.AddThemeColorOverride("font_outline_color", Colors.Black); label.AddThemeConstantOverride("outline_size", 5); row.AddChild(label);
+        }
+        root.AddChild(row); messages.Add(row);
+        // Put menus over messages as well as the vanilla top-right controls.
+        root.MoveChild(picker, -1); root.MoveChild(phrases, -1);
+        root.MoveChild(settings, -1);
+        while (messages.Count > 5 || (messages.Count > 1 && messages.Sum(x => x.Size.Y + 8) > layoutSize.Y - 280)) RemoveOldest();
+        expires = clock + 6;
+        row.Position = new(layoutSize.X - 380 + 30, layoutSize.Y - 140 - row.Size.Y);
+        ArrangeMessages(true);
+    }
+    private void ArrangeMessages(bool animate)
+    {
+        float y = layoutSize.Y - 140;
+        for (int i = messages.Count - 1; i >= 0; i--)
+        {
+            var row = messages[i]; y -= row.Size.Y;
+            var position = new Vector2(layoutSize.X - 380, y); y -= 8;
+            row.Modulate = Colors.White;
+            if (motions.Remove(row, out var old)) old.Kill();
+            if (!animate) { row.Position = position; continue; }
+            var tween = CreateTween().SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.Out);
+            tween.TweenProperty(row, "position", position, .18); motions[row] = tween;
+        }
+    }
+    private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.QueueFree(); }
+    private void ClearMessages() { while (messages.Count > 0) RemoveOldest(); }
+    public override void _ExitTree() => transport.Dispose();
+}

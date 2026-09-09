@@ -1,0 +1,31 @@
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Multiplayer.Game;
+using MegaCrit.Sts2.Core.Nodes.Screens.CharacterSelect;
+using MegaCrit.Sts2.Core.Runs;
+namespace AstralEmotes;
+
+// One source of identity for both character-selection rooms and active runs.
+public static class SessionContext
+{
+    private static WeakReference<NCharacterSelectScreen>? selection;
+    private static MegaCrit.Sts2.Core.Multiplayer.Game.Lobby.StartRunLobby? Lobby
+    {
+        get
+        {
+            if (selection?.TryGetTarget(out var screen) == true && GodotObject.IsInstanceValid(screen) && screen.IsVisibleInTree()) return screen.Lobby;
+            return null;
+        }
+    }
+    private static RunState? Run => RunManager.Instance.IsInProgress && !RunManager.Instance.IsCleaningUp ? RunManager.Instance.DebugOnlyGetState() : null;
+    public static object? Key => (object?)Run ?? Lobby;
+    public static INetGameService? Service => Run != null ? RunManager.Instance.NetService : Lobby?.NetService;
+    public static IEnumerable<ulong> Members => Run is { } run ? run.Players.Select(p => p.NetId) : Lobby?.Players.Select(p => p.id) ?? [];
+    public static CharacterModel? Character(ulong id) => Run is { } run ? run.GetPlayer(id)?.Character : Lobby?.Players.FirstOrDefault(p => p.id == id).character;
+    [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen._Process))]
+    private static class ObserveSelection
+    {
+        private static void Postfix(NCharacterSelectScreen __instance) => selection = new(__instance);
+    }
+}

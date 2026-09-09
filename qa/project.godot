@@ -1,0 +1,12 @@
+config_version=5
+[application]
+config/name="AstralEmotes UI QA"
+run/main_scene="res://Main.tscn"
+[display]
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+[dotnet]
+project/assembly_name="UiQA"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.15,0.17,0.20,1)

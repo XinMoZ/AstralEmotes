@@ -1,0 +1,32 @@
+using Godot;
+using HarmonyLib;
+using MegaCrit.Sts2.Core.Modding;
+using MegaCrit.Sts2.Core.Nodes;
+
+namespace AstralEmotes;
+
+[ModInitializer(nameof(Init))]
+public static class Entry
+{
+    public static void Init()
+    {
+        new Harmony("xinmo.astral-emotes").PatchAll();
+        if (NGame.Instance is { } game) MountLater(game);
+        GD.Print("[AstralEmotes] 0.3.0 loaded; target public-beta v0.111.0 / 24724944");
+    }
+
+    private static void MountLater(NGame game) => Callable.From(() =>
+    {
+        if (GodotObject.IsInstanceValid(game) && game.GetNodeOrNull("AstralEmotes") == null)
+            game.AddChild(new EmoteOverlay { Name = "AstralEmotes" });
+    }).CallDeferred();
+
+    [HarmonyPatch(typeof(NGame), nameof(NGame._Ready))]
+    private static class Mount
+    {
+        private static void Postfix(NGame __instance)
+        {
+            MountLater(__instance);
+        }
+    }
+}

@@ -1,0 +1,4 @@
+<Project Sdk="Godot.NET.Sdk/4.5.1">
+ <PropertyGroup><TargetFramework>net9.0</TargetFramework><EnableDynamicLoading>true</EnableDynamicLoading><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><DefineConstants>$(DefineConstants);UI_QA</DefineConstants></PropertyGroup>
+ <ItemGroup><Compile Include="../EmoteOverlay.cs" Link="EmoteOverlay.cs"/><Compile Include="../EmoteArt.cs" Link="EmoteArt.cs"/><Compile Include="../SpeechBubble.cs" Link="SpeechBubble.cs"/><Compile Include="../Protocol.cs" Link="Protocol.cs"/><Compile Include="../TabSettings.cs" Link="TabSettings.cs"/></ItemGroup>
+</Project>

@@ -1,0 +1,27 @@
+param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2')
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Push-Location $PSScriptRoot
+$savedEnvironment = @{}
+foreach ($key in @('APPDATA', 'DOTNET_CLI_HOME', 'NUGET_PACKAGES', 'DOTNET_CLI_TELEMETRY_OPTOUT')) {
+    $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key)
+}
+try {
+    $env:APPDATA = Join-Path $PSScriptRoot '.build/appdata'
+    $env:DOTNET_CLI_HOME = Join-Path $PSScriptRoot '.build'
+    $env:NUGET_PACKAGES = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages'
+    $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+    dotnet build AstralEmotes.csproj -c Release "-p:GameDir=$GameDir" --ignore-failed-sources
+    if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+    $destination = Join-Path $PSScriptRoot 'dist/AstralEmotes'
+    New-Item -ItemType Directory -Path "$destination/assets" -Force | Out-Null
+    Copy-Item -LiteralPath '.godot/mono/temp/bin/Release/AstralEmotes.dll' -Destination $destination
+    Copy-Item -LiteralPath 'AstralEmotes.json' -Destination $destination
+    Copy-Item -LiteralPath 'README.md' -Destination $destination
+    if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
+    $version = (Get-Content -LiteralPath 'AstralEmotes.json' -Encoding UTF8 | ConvertFrom-Json).version
+    Compress-Archive -Path $destination -DestinationPath "dist/AstralEmotes-$version.zip" -Force
+} finally {
+    foreach ($key in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($key, $savedEnvironment[$key]) }
+    Pop-Location
+}

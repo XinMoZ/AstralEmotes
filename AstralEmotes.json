@@ -1,0 +1,11 @@
+{
+  "id": "AstralEmotes",
+  "name": "表情尖塔 Spire Emotes",
+  "author": "xinmo",
+  "description": "可选安装的 Steam 联机表情，右侧选择面板与角色头像消息。",
+  "version": "0.3.0",
+  "has_pck": false,
+  "has_dll": true,
+  "affects_gameplay": false,
+  "dependencies": []
+}

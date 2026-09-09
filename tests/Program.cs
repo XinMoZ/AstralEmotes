@@ -1,0 +1,46 @@
+using AstralEmotes;
+
+int checks = 0;
+var legacy = Protocol.Encode(2, 1, 1); legacy[4] = 1;
+if (Protocol.Decode(legacy, out _, out _, out _)) throw new Exception("legacy protocol must not map to new artwork");
+void Check(bool value, string name) { checks++; if (!value) throw new Exception(name); }
+for (ushort id = 0; id < Protocol.Count; id++)
+{
+    var packet = Protocol.Encode(2, id, ulong.MaxValue);
+    Check(Protocol.Decode(packet, out var kind, out var decoded, out var nonce) &&
+          kind == 2 && decoded == id && nonce == ulong.MaxValue, $"emote {id}");
+}
+for (byte kind = 0; kind < 2; kind++)
+    Check(Protocol.Decode(Protocol.Encode(kind, 0, 1234), out _, out _, out _), "handshake");
+Check(!Protocol.Decode(Protocol.Encode(2, Protocol.Count, 0), out _, out _, out _), "out of catalog");
+Check(!Protocol.Decode(Protocol.Encode(3, 0, 0), out _, out _, out _), "unknown kind");
+Check(!Protocol.Decode(Protocol.Encode(0, 1, 0), out _, out _, out _), "invalid handshake");
+for (int length = 0; length < 64; length++)
+    if (length != Protocol.Size) Check(!Protocol.Decode(new byte[length], out _, out _, out _), "length");
+for (int position = 0; position <= 4; position++)
+{
+    if (position == 5 || position == 6) continue;
+    var data = Protocol.Encode(2, 0, 1); data[position] ^= 0xff;
+    Check(!Protocol.Decode(data, out _, out _, out _), "header");
+}
+var random = new Random(37);
+for (int i = 0; i < 10000; i++)
+{
+    var data = new byte[random.Next(128)]; random.NextBytes(data);
+    Check(!Protocol.Decode(data, out _, out _, out _), "fuzz");
+}
+Console.WriteLine($"PASS: {checks} protocol checks");
+TransportTests.Regression.Run();
+var catalog = System.IO.Path.GetFullPath("assets/catalog.json");
+var settingsFile = System.IO.Path.GetFullPath("tests/obj/settings-check.json");
+if (System.IO.File.Exists(settingsFile)) System.IO.File.Delete(settingsFile);
+var settings = new TabSettings(catalog, settingsFile);
+Check(settings.State.Selected == "101", "default tab");
+var other = settings.State.Order[1]; settings.Select(other); settings.Move(other, -1); settings.Enable("101", false);
+var reopened = new TabSettings(catalog, settingsFile);
+Check(reopened.State.Selected == other && reopened.State.Order[0] == other && !reopened.Enabled.Contains("101"), "persist selection order disabled");
+foreach (var tab in reopened.State.Order.ToArray()) reopened.Enable(tab, false);
+Check(!new TabSettings(catalog, settingsFile).Enabled.Any(), "all disabled persists");
+reopened.Enable("101", true); Check(reopened.State.Selected == "101", "reenable recovers selection");
+System.IO.File.Delete(settingsFile);
+Console.WriteLine("PASS: tab default, selection, order, enabled state, all-off and re-enable persist");

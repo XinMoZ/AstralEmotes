@@ -1,0 +1,8 @@
+.godot/
+.build/
+dist/
+tests/bin/
+tests/obj/
+qa/.godot/
+qa/*.log
+qa/*.png

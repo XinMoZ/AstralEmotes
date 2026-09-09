@@ -1,0 +1,52 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+namespace AstralEmotes;
+
+public sealed class TabSettings
+{
+    public sealed class Saved
+    {
+        public List<string> Order { get; set; } = [];
+        public HashSet<string> Disabled { get; set; } = [];
+        public string Selected { get; set; } = "101";
+    }
+    private readonly string path;
+    public Saved State { get; private set; } = new();
+    public Dictionary<string, List<int>> Groups { get; } = new();
+    public IEnumerable<string> Enabled => State.Order.Where(x => !State.Disabled.Contains(x));
+    public TabSettings(string catalogPath, string settingsPath)
+    {
+        path = settingsPath;
+        using var catalog = JsonDocument.Parse(File.ReadAllText(catalogPath, Encoding.UTF8));
+        foreach (var item in catalog.RootElement.EnumerateArray())
+        {
+            var match = Regex.Match(item.GetProperty("source").GetString() ?? "", @"^UT Item Emoji (\d+) ");
+            if (!match.Success) continue;
+            string group = match.Groups[1].Value;
+            if (!Groups.TryGetValue(group, out var ids)) Groups[group] = ids = [];
+            ids.Add(item.GetProperty("id").GetInt32());
+        }
+        try { if (File.Exists(path)) State = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path, Encoding.UTF8)) ?? new(); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { State = new(); }
+        State.Order = (State.Order ?? []).Where(Groups.ContainsKey).Distinct().Concat(Groups.Keys.OrderBy(x => x).Where(x => !(State.Order ?? []).Contains(x))).ToList();
+        State.Disabled ??= []; State.Disabled.RemoveWhere(x => !Groups.ContainsKey(x));
+        EnsureSelection();
+    }
+    public void EnsureSelection() { if (!Enabled.Contains(State.Selected)) State.Selected = Enabled.FirstOrDefault() ?? ""; }
+    public void Select(string id) { if (Enabled.Contains(id)) { State.Selected = id; Save(); } }
+    public void Enable(string id, bool enabled) { if (enabled) State.Disabled.Remove(id); else State.Disabled.Add(id); EnsureSelection(); Save(); }
+    public void Move(string id, int direction)
+    {
+        int index = State.Order.IndexOf(id), target = index + direction;
+        if (index < 0 || target < 0 || target >= State.Order.Count) return;
+        (State.Order[index], State.Order[target]) = (State.Order[target], State.Order[index]); Save();
+    }
+    private void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        string temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(State, new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+        File.Move(temp, path, true);
+    }
+}
