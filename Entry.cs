@@ -12,7 +12,7 @@ public static class Entry
     {
         new Harmony("xinmo.astral-emotes").PatchAll();
         if (NGame.Instance is { } game) MountLater(game);
-        GD.Print("[AstralEmotes] 0.4.1 loaded; target public-beta v0.111.0 / 24724944");
+        GD.Print("[AstralEmotes] 0.5.0 loaded; target public-beta v0.111.0 / 24724944");
     }
 
     private static void MountLater(NGame game) => Callable.From(() =>
