@@ -82,6 +82,14 @@ public partial class Main : Node
   await Frames(4); await Capture("colored-message");
   var richMessage = controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Last(r=>r.GetParent() is not PingOverlay);
   if(richMessage.GetThemeFontSize("normal_font_size")!=22 || richMessage.GetParsedText()!="我有打击+") throw new Exception("ping typography/text mismatch");
+  void CheckBubble(RichTextLabel text, bool minimum)
+  {
+   var bubble = text.GetParent().GetChildren().OfType<SpeechBubble>().Single();
+   float glyph = text.GetThemeFont("normal_font").GetStringSize("字", HorizontalAlignment.Left, -1, 22).X;
+   if(bubble.Size.X < 9*glyph-.1f || Math.Abs(text.Position.X-glyph)>.1f || Math.Abs(bubble.Size.X-text.Size.X-2*glyph)>.1f) throw new Exception("bubble padding/minimum width mismatch");
+   if(minimum && Math.Abs(bubble.Size.X-9*glyph)>.1f) throw new Exception("short bubble should be nine glyphs wide");
+  }
+  CheckBubble(richMessage,true);
   new PingText("准备治疗", "[color=red]用户名[/color]", "", Colors.Green).Fill(richMessage,Colors.Black);
   if(richMessage.GetParsedText().Replace("\n", "")!="准备治疗[color=red]用户名[/color]") throw new Exception("name was interpreted as markup");
   foreach (var text in new[] { new string('字', 27), new string('字', 45), new string('a', 41) })
@@ -90,6 +98,7 @@ public partial class Main : Node
    longMessage.Fill(richMessage, Colors.Black);
    if(richMessage.GetParsedText()!=string.Join("\n",longMessage.Lines)) throw new Exception("truncated styled text mismatch");
    showCore.Invoke(overlay,[1UL,Protocol.EmoteCount,longMessage]);
+   CheckBubble(controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Last(r=>r.GetParent() is not PingOverlay),false);
   }
   colored.Fill(richMessage, Colors.Black);
   await Frames(4); await Capture("wrapped-messages");  var silhouette = new Node2D { Position=new(700,720) }; AddChild(silhouette);
