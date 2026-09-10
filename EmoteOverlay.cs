@@ -35,7 +35,7 @@ public partial class EmoteOverlay : CanvasLayer
     {
         Instance = this;
         Layer = 30; ProcessMode = ProcessModeEnum.Always;
-        root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
+        root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = new Theme { DefaultFont = NativeFonts.Current } };
         AddChild(root);
         emojiButton = IconButton("emoji-button.svg", new(66, 87), LocalText.Get("ui.emoji"));
         phraseButton = IconButton("phrase-button.svg", new(66, 66), LocalText.Get("ui.phrases"));
@@ -68,11 +68,12 @@ public partial class EmoteOverlay : CanvasLayer
         settingsScroll = new ScrollContainer { Position = new(16, 182), Size = new(438, 456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
-        BuildPhrases(); uiLanguage = LocalText.Language;
+        BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
         transport.Emote += ShowMessage;
         transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
     }
     private string uiLanguage = "";
+    private string fontLanguage = "";
     private readonly List<Action> localize = [];
     private Label LocalizedLabel(string key, Vector2 position, Vector2 size, int fontSize)
     {
@@ -83,6 +84,14 @@ public partial class EmoteOverlay : CanvasLayer
     private void RefreshLanguage()
     {
         uiLanguage = LocalText.Language;
+        fontLanguage = NativeFonts.Language;
+        root.Theme = new Theme { DefaultFont = NativeFonts.Current };
+        void UpdateFonts(Node node)
+        {
+            if (node is Control control) NativeFonts.Apply(control);
+            foreach (var child in node.GetChildren()) UpdateFonts(child);
+        }
+        UpdateFonts(root);
         foreach (var update in localize) update();
         emojiButton.TooltipText = LocalText.Get("ui.emoji");
         phraseButton.TooltipText = LocalText.Get("ui.phrases");
@@ -204,6 +213,7 @@ public partial class EmoteOverlay : CanvasLayer
     private static Label LabelAt(string text, Vector2 position, Vector2 size, int fontSize)
     {
         var label = new Label { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Text = text, Position = position, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size };
+        NativeFonts.Apply(label);
         label.AddThemeConstantOverride("outline_size", 0);
         label.AddThemeFontSizeOverride("font_size", fontSize); return label;
     }
@@ -241,7 +251,7 @@ public partial class EmoteOverlay : CanvasLayer
     }
     public override void _Process(double delta)
     {
-        if (uiLanguage != LocalText.Language) RefreshLanguage();
+        if (uiLanguage != LocalText.Language || fontLanguage != NativeFonts.Language) RefreshLanguage();
         clock += delta;
         var run = RunManager.Instance;
         var current = SessionContext.Key;

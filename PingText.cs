@@ -51,7 +51,7 @@ public sealed record PingText(string Prefix, string Name = "", string Suffix = "
         var label = new RichTextLabel { BbcodeEnabled = false, ScrollActive = false, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size, AutowrapMode = TextServer.AutowrapMode.Off };
         label.AddThemeConstantOverride("outline_size", 0);
         label.AddThemeFontSizeOverride("normal_font_size", 22);
-        label.AddThemeFontOverride("normal_font", label.GetThemeFont("font", "Label"));
+        NativeFonts.Apply(label);
         return label;
     }
 }

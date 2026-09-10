@@ -10,7 +10,7 @@ public partial class Probe : Node
         try
         {
             var args = OS.GetCmdlineUserArgs();
-            if(args.Length != 2) throw new ArgumentException("Expected game-data and mod-DLL paths");
+            if(args.Length is < 2 or > 3) throw new ArgumentException("Expected game-data and mod-DLL paths, optionally game PCK for font checks");
             string data = Path.GetFullPath(args[0]), modPath = Path.GetFullPath(args[1]);
             AssemblyLoadContext.Default.Resolving += (_, name) =>
             {
@@ -18,6 +18,26 @@ public partial class Probe : Node
                 return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
             };
             RunProbe(data, modPath);
+            if (args.Length == 3)
+            {
+                if (!ProjectSettings.LoadResourcePack(args[2], false)) throw new Exception("Game resource pack failed to mount");
+                var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
+                var fontType = game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontType",true)!;
+                foreach (string language in new[] { "eng", "zhs", "zht", "jpn", "kor", "rus", "tha" })
+                {
+                    string path = "res://themes/kreon_regular_shared.tres";
+                    if (language != "eng")
+                    {
+                        string name = char.ToUpperInvariant(language[0]) + language[1..] + "FontPathSet";
+                        var paths = Activator.CreateInstance(game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontPathSets." + name,true)!)!;
+                        path = (string)paths.GetType().GetMethod("GetPath")!.Invoke(paths,[Enum.Parse(fontType,"Regular")])!;
+                    }
+                    // Use the probe's initialized Godot binding; the JIT probe loads game bindings separately.
+                    var font = ResourceLoader.Load<Font>(path);
+                    if (font == null || font.GetStringSize("Astral", fontSize:22).X <= 0) throw new Exception("Missing native font: " + language);
+                    GD.Print($"FONT PASS: {language}: {font.ResourcePath}");
+                }
+            }
             GetTree().Quit();
         }
         catch(Exception ex) { GD.PrintErr("COMPAT FAIL: " + ex); GetTree().Quit(1); }

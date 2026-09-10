@@ -6,6 +6,7 @@ public partial class Main : Node
 {
  public override async void _Ready()
  {
+  if(OS.GetCmdlineUserArgs() is { Length: > 0 } args && !ProjectSettings.LoadResourcePack(args[0],false)) throw new Exception("Game fonts resource pack unavailable");
   var bar = MegaCrit.Sts2.Core.Nodes.NRun.Instance.GlobalUi.TopBar;
   AddChild(bar.Map); AddChild(bar.Pause);
   using var avatar = Image.LoadFromFile(EmoteArt.AssetPath("emote_000.png"));
