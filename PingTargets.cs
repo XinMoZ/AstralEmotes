@@ -183,10 +183,6 @@ public static class PingTargets
                 var reward = RewardTargets.Find(sender, ping.Kind, ping.Model);
                 if (reward is CardRemovalReward) return new("奖励中有", "删除卡牌");
                 model = reward switch { PotionReward p => p.Potion, RelicReward r => r.Relic, _ => null }; prefix = "奖励中有"; break;
-            case PingKind.ShopRemoval:
-                if (ping.Model != 0 || run.CurrentRoom is not MerchantRoom merchant) return null;
-                var removal = merchant.Inventories.FirstOrDefault(i => i.Player.NetId == sender)?.CardRemovalEntry;
-                return removal is { IsStocked: true } ? new PingText("") { Parts = [new("售卖"), new("删除卡牌", PingText.Yellow), new("（"), new($"{removal.Cost}金币", PingText.Yellow), new("）")] } : null;
             case PingKind.HandCard: model = pcs?.Hand.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
             case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "牌组中有"; break;
             case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
@@ -198,24 +194,8 @@ public static class PingTargets
             case PingKind.TreasureRelic:
                 if (run.CurrentRoom is not TreasureRoom) return null;
                 model = RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.FirstOrDefault(r => ModelKey(r) == ping.Model); prefix = "注意"; break;
-            case PingKind.ShopCard: case PingKind.ShopPotion: case PingKind.ShopRelic:
-                if (run.CurrentRoom is not MerchantRoom shop) return null;
-                var inventory = shop.Inventories.FirstOrDefault(i => i.Player.NetId == sender);
-                if (inventory == null) return null;
-                IEnumerable<MerchantEntry> entries = ping.Kind switch
-                {
-                    PingKind.ShopCard => inventory.CardEntries,
-                    PingKind.ShopPotion => inventory.PotionEntries,
-                    _ => inventory.RelicEntries
-                };
-                foreach (var entry in entries.Where(e => e.IsStocked))
-                {
-                    var item = entry switch { MerchantCardEntry c => (AbstractModel?)c.CreationResult?.Card, MerchantPotionEntry p => p.Model, MerchantRelicEntry r => r.Model, _ => null };
-                    if (item == null || ModelKey(item) != ping.Model) continue;
-                    string title = item switch { CardModel c => c.Title, PotionModel p => p.Title.GetFormattedText(), RelicModel r => r.Title.GetFormattedText(), _ => "" };
-                    return new PingText("") { Parts = [new("售卖"), new(title, item is CardModel card ? card.Pool.DeckEntryCardColor : PingText.Yellow), new("（"), new($"{entry.Cost}金币", PingText.Yellow), new("）")] };
-                }
-                return null;
+            case PingKind.ShopCard: case PingKind.ShopPotion: case PingKind.ShopRelic: case PingKind.ShopRemoval:
+                return MerchantOfferTargets.Find(sender, ping.Kind, ping.Model);
         }
         return model switch { CardModel c => new(prefix, c.Title, "", c.Pool.DeckEntryCardColor), PotionModel p => new(prefix, p.Title.GetFormattedText()), RelicModel r => new(prefix, r.Title.GetFormattedText()), _ => null };
     }

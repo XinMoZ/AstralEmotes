@@ -41,14 +41,15 @@ public static class RewardRegression
         Check(RewardTargets.Find(1,PingKind.RewardRemoval,1)==null);
         Check(RewardTargets.Find(1,PingKind.RewardPotion,42,new PotionReward { Potion=new(42) })==null);
         potion.SuccessfullySelected=true;
-        Check(RewardTargets.Find(1,PingKind.RewardPotion,42)==null);
+        Check(RewardTargets.Find(1,PingKind.RewardPotion,42)==potion);
         linked.SuccessfullySelected=true;
-        Check(RewardTargets.Find(1,PingKind.RewardRelic,43)==null);
+        linked.Rewards.Clear();
+        Check(RewardTargets.Find(1,PingKind.RewardRelic,43)==relic);
         RunManager.Instance.RewardsSetSynchronizer.Completed.Add(set);
-        Check(RewardTargets.Find(1,PingKind.RewardRemoval,0)==null);
+        Check(RewardTargets.Find(1,PingKind.RewardRemoval,0)==removal);
         RunManager.Instance.RewardsSetSynchronizer.Completed.Clear();
         PingTargets.Context++;
         Check(RewardTargets.Find(1,PingKind.RewardRemoval,0)==null);
-        Console.WriteLine("PASS: rewards validate owner, type, model, exact UI instance, linked rewards, claim state, completion and room context");
+        Console.WriteLine("PASS: rewards validate owner, type, model, exact UI instance, linked rewards, post-claim delivery, completed/removed rewards and room context");
     }
 }

@@ -1,21 +1,26 @@
 using MegaCrit.Sts2.Core.Rewards;
-using MegaCrit.Sts2.Core.Runs;
 namespace AstralEmotes;
 
-// Reward windows can also be opened by relics, with no room attached to the set.
+// Sharing an offer is informational: receiving it does not require the offer to remain unclaimed.
 public static class RewardTargets
 {
-    private static readonly List<(ulong Context, WeakReference<RewardsSet> Set)> sets = [];
+    private sealed record Offer(ulong Context, ulong Player, PingKind Kind, ulong Model, Reward Reward);
+    private static readonly List<Offer> offers = [];
     public static void Track(RewardsSet set)
     {
-        sets.RemoveAll(x => x.Context != PingTargets.Context || !x.Set.TryGetTarget(out _));
-        sets.Add((PingTargets.Context, new(set)));
+        offers.RemoveAll(x => x.Context != PingTargets.Context);
+        foreach (var reward in Expand(set.Rewards))
+        {
+            var kind = reward switch { PotionReward => PingKind.RewardPotion, RelicReward => PingKind.RewardRelic, CardRemovalReward => PingKind.RewardRemoval, _ => (PingKind)0 };
+            ulong model = reward switch { PotionReward { Potion: { } p } => PingTargets.ModelKey(p), RelicReward { Relic: { } r } => PingTargets.ModelKey(r), _ => 0 };
+            if (kind != 0) offers.Add(new(PingTargets.Context, set.Player.NetId, kind, model, reward));
+        }
     }
     private static IEnumerable<Reward> Expand(IEnumerable<Reward> rewards)
     {
         foreach (var reward in rewards)
         {
-            if (!reward.IsPopulated || reward.SuccessfullySelected) continue;
+            if (!reward.IsPopulated) continue;
             if (reward is LinkedRewardSet linked)
             {
                 foreach (var child in Expand(linked.Rewards)) yield return child;
@@ -25,22 +30,8 @@ public static class RewardTargets
     }
     public static Reward? Find(ulong player, PingKind kind, ulong model, Reward? exact = null)
     {
-        foreach (var entry in sets)
-        {
-            if (entry.Context != PingTargets.Context || !entry.Set.TryGetTarget(out var set) || set.Player.NetId != player || RunManager.Instance.RewardsSetSynchronizer.IsRewardsSetCompleted(set)) continue;
-            foreach (var reward in Expand(set.Rewards))
-            {
-                if (!reward.IsPopulated || reward.SuccessfullySelected || (exact != null && !ReferenceEquals(exact, reward))) continue;
-                bool matches = (kind, reward) switch
-                {
-                    (PingKind.RewardPotion, PotionReward { Potion: { } p }) => PingTargets.ModelKey(p) == model,
-                    (PingKind.RewardRelic, RelicReward { Relic: { } r }) => PingTargets.ModelKey(r) == model,
-                    (PingKind.RewardRemoval, CardRemovalReward) => model == 0,
-                    _ => false
-                };
-                if (matches) return reward;
-            }
-        }
-        return null;
+        offers.RemoveAll(x => x.Context != PingTargets.Context);
+        return offers.LastOrDefault(x => x.Player == player && x.Kind == kind && x.Model == model &&
+            (exact == null || (ReferenceEquals(exact,x.Reward) && !exact.SuccessfullySelected)))?.Reward;
     }
 }
