@@ -13,5 +13,6 @@
     <Reference Include="Steamworks.NET"><HintPath>$(GameData)/Steamworks.NET.dll</HintPath><Private>false</Private></Reference>
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="qa/**/*.cs" />
+    <Compile Remove="compat/**/*.cs" />
   </ItemGroup>
 </Project>

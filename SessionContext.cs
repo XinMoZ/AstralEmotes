@@ -21,8 +21,8 @@ public static class SessionContext
     private static RunState? Run => RunManager.Instance.IsInProgress && !RunManager.Instance.IsCleaningUp ? RunManager.Instance.DebugOnlyGetState() : null;
     public static object? Key => (object?)Run ?? Lobby;
     public static INetGameService? Service => Run != null ? RunManager.Instance.NetService : Lobby?.NetService;
-    public static IEnumerable<ulong> Members => Run is { } run ? run.Players.Select(p => p.NetId) : Lobby?.Players.Select(p => p.id) ?? [];
-    public static CharacterModel? Character(ulong id) => Run is { } run ? run.GetPlayer(id)?.Character : Lobby?.Players.FirstOrDefault(p => p.id == id).character;
+    public static IEnumerable<ulong> Members => Run is { } run ? run.Players.Select(p => p.NetId) : LobbyCompatibility.Players(Lobby).Select(p => p.Id);
+    public static CharacterModel? Character(ulong id) => Run is { } run ? run.GetPlayer(id)?.Character : LobbyCompatibility.Players(Lobby).FirstOrDefault(p => p.Id == id).Character;
     [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen._Process))]
     private static class ObserveSelection
     {

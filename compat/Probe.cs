@@ -1,0 +1,67 @@
+using Godot;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.Loader;
+
+public partial class Probe : Node
+{
+    public override void _Ready()
+    {
+        try
+        {
+            var args = OS.GetCmdlineUserArgs();
+            if(args.Length != 2) throw new ArgumentException("Expected game-data and mod-DLL paths");
+            string data = Path.GetFullPath(args[0]), modPath = Path.GetFullPath(args[1]);
+            AssemblyLoadContext.Default.Resolving += (_, name) =>
+            {
+                string path = Path.Combine(data, name.Name + ".dll");
+                return File.Exists(path) ? AssemblyLoadContext.Default.LoadFromAssemblyPath(path) : null;
+            };
+            RunProbe(data, modPath);
+            GetTree().Quit();
+        }
+        catch(Exception ex) { GD.PrintErr("COMPAT FAIL: " + ex); GetTree().Quit(1); }
+    }
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void RunProbe(string data, string modPath)
+    {
+        var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
+        GD.Print("GAME: " + game.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+        var mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath);
+        int prepared = 0;
+        foreach(var type in mod.GetTypes())
+        {
+            foreach(var method in type.GetMethods(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static|BindingFlags.DeclaredOnly).Cast<MethodBase>().Concat(type.GetConstructors(BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static)))
+            {
+                if(method.ContainsGenericParameters || method.IsAbstract || method.GetMethodBody()==null) continue;
+                try { RuntimeHelpers.PrepareMethod(method.MethodHandle); prepared++; }
+                catch(Exception ex) { throw new Exception($"Method binding failed: {type.FullName}.{method.Name}",ex); }
+            }
+        }
+        var lobbyType = game.GetType("MegaCrit.Sts2.Core.Multiplayer.Game.Lobby.StartRunLobby",true)!;
+        var playersProperty = lobbyType.GetProperty("Players")!;
+        var list = (System.Collections.IList)Activator.CreateInstance(playersProperty.PropertyType)!;
+        var playerType = playersProperty.PropertyType.GetGenericArguments()[0];
+        var character = RuntimeHelpers.GetUninitializedObject(game.GetType("MegaCrit.Sts2.Core.Models.Characters.Ironclad",true)!);
+        foreach (ulong id in new ulong[] { 11, 22 })
+        {
+            object player = Activator.CreateInstance(playerType)!;
+            playerType.GetField("id")!.SetValue(player,id);
+            playerType.GetField("character")!.SetValue(player,character);
+            list.Add(player);
+        }
+        var lobby = RuntimeHelpers.GetUninitializedObject(lobbyType);
+        lobbyType.GetField("<Players>k__BackingField",BindingFlags.Instance|BindingFlags.NonPublic)!.SetValue(lobby,list);
+        var reader = mod.GetType("AstralEmotes.LobbyCompatibility",true)!.GetMethod("Players")!;
+        var result = ((System.Collections.IEnumerable)reader.Invoke(null,[lobby])!).Cast<object>().ToArray();
+        if(result.Length != 2 || (ulong)result[1].GetType().GetField("Item1")!.GetValue(result[1])! != 22 || !ReferenceEquals(result[1].GetType().GetField("Item2")!.GetValue(result[1]),character))
+            throw new Exception("Lobby identity/character compatibility failed");
+        if(((System.Collections.IEnumerable)reader.Invoke(null,new object?[] { null })!).Cast<object>().Any()) throw new Exception("Null lobby failed");
+        GD.Print($"LOBBY PASS: {playerType.Name} IDs and character identity");
+        var harmonyAssembly = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"0Harmony.dll"));
+        var harmonyType = harmonyAssembly.GetType("HarmonyLib.Harmony",true)!;
+        object harmony = Activator.CreateInstance(harmonyType,"xinmo.astral-emotes.compat-probe")!;
+        harmonyType.GetMethod("PatchAll",[typeof(Assembly)])!.Invoke(harmony,[mod]);
+        GD.Print($"COMPAT PASS: {prepared} method bodies prepared; all Harmony patches installed; {Path.GetFileName(modPath)}");
+    }
+}

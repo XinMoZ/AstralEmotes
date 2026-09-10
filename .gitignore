@@ -6,3 +6,6 @@ tests/obj/
 qa/.godot/
 qa/*.log
 qa/*.png
+
+compat/.godot/
+compat/*.log
