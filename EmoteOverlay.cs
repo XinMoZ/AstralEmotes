@@ -7,7 +7,7 @@ namespace AstralEmotes;
 
 public partial class EmoteOverlay : CanvasLayer
 {
-    public static readonly string[] Phrases = ["真是精彩！", "打得不错～", "看我的连招！", "抱歉～", "怎么会这样！", "快点行动啊～", "谢谢！", "加个好友吧", "没关系", "OK", "集火Boss", "先清理小怪", "我来收残血", "不需要治疗", "优先清除怪物强化", "请帮忙分担伤害"];
+    public static string[] Phrases => Enumerable.Range(0, 16).Select(i => LocalText.Get($"phrase.{i}")).ToArray();
     private readonly EmoteTransport transport = new();
     private Control root = null!;
     private Panel picker = null!, phrases = null!;
@@ -37,40 +37,67 @@ public partial class EmoteOverlay : CanvasLayer
         Layer = 30; ProcessMode = ProcessModeEnum.Always;
         root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         AddChild(root);
-        emojiButton = IconButton("emoji-button.svg", new(66, 87), "表情");
-        phraseButton = IconButton("phrase-button.svg", new(66, 66), "定型文");
+        emojiButton = IconButton("emoji-button.svg", new(66, 87), LocalText.Get("ui.emoji"));
+        phraseButton = IconButton("phrase-button.svg", new(66, 66), LocalText.Get("ui.phrases"));
         root.AddChild(emojiButton); root.AddChild(phraseButton);
         tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
-        picker = Menu(new(628, 362)); phrases = Menu(new(332, 796));
+        tabs.NameProvider = id => LocalText.Get("category." + id);
+        picker = Menu(new(672, 362)); phrases = Menu(new(380, 796));
         root.AddChild(picker); root.AddChild(phrases);
         settings = Menu(new(470, 660)); root.AddChild(settings);
-        pinButton = IconButton("pin-button.svg", new(66, 66), "标记（按 Alt 切换或点击）"); root.AddChild(pinButton);
+        pinButton = IconButton("pin-button.svg", new(66, 66), LocalText.Get("ui.pin")); root.AddChild(pinButton);
         root.MoveChild(pinButton, 2);
         pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
         emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
         phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
-        status = LabelAt("", new(100, 6), new(512, 24), 14);
+        status = LabelAt("", new(144, 6), new(512, 24), 14);
         picker.AddChild(status);
-        scroll = new ScrollContainer { Position = new(100, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        scroll = new ScrollContainer { Position = new(144, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(scroll);
-        tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(78, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(122, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(tabsScroll);
-        settings.AddChild(LabelAt("AstralEmotes · 设置", new(16, 10), new(340, 32), 22));
+        settings.AddChild(LocalizedLabel("ui.settings", new(16, 10), new(340, 32), 22));
         var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
-        keyButton = new Button { Text = "标记按键：" + tabs.State.PingKey, Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
-        keyButton.Pressed += () => { captureKey = true; keyButton.Text = "按下新按键（Esc 取消）"; };
-        settings.AddChild(LabelAt("消息距底部", new(16, 104), new(200, 32), 20));
+        keyButton = new Button { Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey)), Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
+        keyButton.Pressed += () => { captureKey = true; keyButton.Text = LocalText.Get("ui.capture"); };
+        settings.AddChild(LocalizedLabel("ui.margin", new(16, 104), new(200, 32), 20));
         var margin = new SpinBox { MinValue = 200, MaxValue = 600, Step = 10, Value = tabs.State.MessageBottomMargin, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(margin);
         margin.ValueChanged += value => { tabs.State.MessageBottomMargin = (int)value; tabs.Save(); ArrangeMessages(false); };
-        settings.AddChild(LabelAt("分类 · 勾选启用 / ↑↓调整顺序", new(16, 148), new(438, 30), 18));
+        settings.AddChild(LocalizedLabel("ui.categories", new(16, 148), new(438, 30), 18));
         settingsScroll = new ScrollContainer { Position = new(16, 182), Size = new(438, 456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
+        BuildPhrases(); uiLanguage = LocalText.Language;
+        transport.Emote += ShowMessage;
+        transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
+    }
+    private string uiLanguage = "";
+    private readonly List<Action> localize = [];
+    private Label LocalizedLabel(string key, Vector2 position, Vector2 size, int fontSize)
+    {
+        var label = LabelAt(LocalText.Get(key), position, size, fontSize);
+        localize.Add(() => label.Text = LocalText.Get(key));
+        return label;
+    }
+    private void RefreshLanguage()
+    {
+        uiLanguage = LocalText.Language;
+        foreach (var update in localize) update();
+        emojiButton.TooltipText = LocalText.Get("ui.emoji");
+        phraseButton.TooltipText = LocalText.Get("ui.phrases");
+        pinButton.TooltipText = LocalText.Get("ui.pin");
+        keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
+        ClearMessages(); CloseMenus(); pingOverlay.Cancel();
+        BuildGrid(); BuildTabs(); BuildPhrases(); BuildSettings();
+    }
+    private void BuildPhrases()
+    {
+        ClearChildren(phrases);
         for (int i = 0; i < Phrases.Length; i++)
         {
             int id = Protocol.EmoteCount + i;
-            var button = new Button { Position = new(20, 12 + i * 48), Size = new(292, 44) };
+            var button = new Button { Position = new(20, 12 + i * 48), Size = new(340, 44) };
             button.AddThemeColorOverride("font_color", Colors.Black);
             button.AddThemeColorOverride("font_hover_color", Colors.Black);
             button.AddThemeColorOverride("font_pressed_color", Colors.Black);
@@ -78,9 +105,10 @@ public partial class EmoteOverlay : CanvasLayer
             button.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
             button.AddThemeStyleboxOverride("hover", new StyleBoxEmpty());
             button.AddThemeStyleboxOverride("pressed", new StyleBoxEmpty());
-            var bubble = new SpeechBubble { Size = new(292, 44), Outline = true, Fill = new("f1f1ef") };
+            var bubble = new SpeechBubble { Size = new(340, 44), Outline = true, Fill = new("f1f1ef") };
             button.AddChild(bubble);
-            var phrase = LabelAt(Phrases[i], new(8, 1), new(276, 32), 22);
+            var phrase = LabelAt(Phrases[i], new(8, 1), new(324, 32), 22);
+            phrase.AddThemeFontSizeOverride("font_size", Math.Clamp((int)(320 * 22 / Math.Max(1, phrase.GetThemeFont("font").GetStringSize(Phrases[i], HorizontalAlignment.Left, -1, 22).X)), 12, 22));
             phrase.HorizontalAlignment = HorizontalAlignment.Center; phrase.AddThemeColorOverride("font_color", Colors.Black);
             button.AddChild(phrase);
             button.MouseEntered += () => { bubble.Fill = new("d9e9ef"); bubble.QueueRedraw(); };
@@ -88,8 +116,6 @@ public partial class EmoteOverlay : CanvasLayer
             button.Pressed += () => { if (transport.Publish(id)) CloseMenus(); };
             phrases.AddChild(button);
         }
-        transport.Emote += ShowMessage;
-        transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
     }
     private static TextureButton IconButton(string file, Vector2 size, string tip)
     {
@@ -111,7 +137,7 @@ public partial class EmoteOverlay : CanvasLayer
         if (!tabs.Groups.TryGetValue(tabs.State.Selected, out var ids)) return;
         foreach (int selected in ids)
         {
-            var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"表情 {selected + 1}" };
+            var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.emote_id", ("id", (selected + 1).ToString())) };
             cell.AddChild(new EmoteArt { EmoteId = selected, Position = new(10, 0), Size = new(100, 100), ClipArea = scroll });
             grid.AddChild(cell);
             cell.GuiInput += e =>
@@ -127,11 +153,11 @@ public partial class EmoteOverlay : CanvasLayer
         var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 8); tabsScroll.AddChild(list);
         foreach (string id in tabs.Enabled)
         {
-            var cell = new Panel { CustomMinimumSize = new(64, 82), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = $"{tabs.Name(id)} · {tabs.Groups[id].Count} 个" };
+            var cell = new Panel { CustomMinimumSize = new(108, 110), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.category_tip", ("name", tabs.Name(id)), ("count", tabs.Groups[id].Count.ToString())) };
             var box = Box(new("222222"), 10, 3); box.BorderColor = new(id == tabs.State.Selected ? "eeeeee" : "898989");
             cell.AddThemeStyleboxOverride("panel", box);
-            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(5, 2), Size = new(54, 48), ClipArea = tabsScroll });
-            var number = LabelAt(tabs.Name(id), new(4, 47), new(56, 32), 10); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
+            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(22, 6), Size = new(64, 60), ClipArea = tabsScroll });
+            var number = LabelAt(tabs.Name(id), new(5, 70), new(98, 34), 14); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
             list.AddChild(cell);
             cell.GuiInput += e =>
             {
@@ -153,7 +179,7 @@ public partial class EmoteOverlay : CanvasLayer
             var enabled = new CheckBox { Text = tabs.Name(id), TooltipText = tabs.Name(id), ButtonPressed = !tabs.State.Disabled.Contains(id), CustomMinimumSize = new(116, 50) };
             enabled.AddThemeFontSizeOverride("font_size", 14); enabled.ClipText = true; row.AddChild(enabled);
             row.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], CustomMinimumSize = new(52, 50), ClipArea = settingsScroll });
-            var count = LabelAt($"{tabs.Groups[id].Count} 个", Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
+            var count = LabelAt(LocalText.Format("ui.count", ("count", tabs.Groups[id].Count.ToString())), Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
             foreach (int direction in new[] { -1, 1 })
             {
                 var arrow = new Button { Text = direction == -1 ? "↑" : "↓", CustomMinimumSize = new(54, 48), Disabled = direction == -1 ? id == tabs.State.Order[0] : id == tabs.State.Order[^1] };
@@ -178,6 +204,7 @@ public partial class EmoteOverlay : CanvasLayer
     private static Label LabelAt(string text, Vector2 position, Vector2 size, int fontSize)
     {
         var label = new Label { TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, Text = text, Position = position, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size };
+        label.AddThemeConstantOverride("outline_size", 0);
         label.AddThemeFontSizeOverride("font_size", fontSize); return label;
     }
     private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); dragging = captureKey = false; }
@@ -187,7 +214,7 @@ public partial class EmoteOverlay : CanvasLayer
         if (GetWindow().HasFocus() && captureKey && e is InputEventKey { Pressed: true, Echo: false } key)
         {
             if (key.Keycode != Key.Escape) { tabs.State.PingKey = key.Keycode.ToString(); tabs.Save(); }
-            captureKey = false; keyButton.Text = "标记按键：" + tabs.State.PingKey;
+            captureKey = false; keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
             GetViewport().SetInputAsHandled(); return;
         }
         if (!root.Visible || (!picker.Visible && !phrases.Visible && !settings.Visible)) return;
@@ -214,6 +241,7 @@ public partial class EmoteOverlay : CanvasLayer
     }
     public override void _Process(double delta)
     {
+        if (uiLanguage != LocalText.Language) RefreshLanguage();
         clock += delta;
         var run = RunManager.Instance;
         var current = SessionContext.Key;
@@ -241,7 +269,7 @@ public partial class EmoteOverlay : CanvasLayer
         settings.Position = (size - settings.Size) / 2;
         if (layoutSize != size) { layoutSize = size; ArrangeMessages(false); }
         transport.Tick(clock);
-        status.Text = $"{tabs.Name(tabs.State.Selected)}  ·  已连接 {transport.PeerCount} 位队友";
+        status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", transport.PeerCount.ToString()));
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();
@@ -264,9 +292,9 @@ public partial class EmoteOverlay : CanvasLayer
             bubble.AddChild(new EmoteArt { EmoteId = id, Position = new(3, 3), Size = new(150, 150) });
             var label = LabelAt(name, new(144, 167), new(212, 28), 18);
             label.Visible = showName;
-            label.AddThemeColorOverride("font_color", character.MapDrawingColor);
+            label.AddThemeColorOverride("font_color", PingText.ReadableColor(character.MapDrawingColor));
             label.HorizontalAlignment = HorizontalAlignment.Right;
-            label.AddThemeColorOverride("font_outline_color", Colors.White); label.AddThemeConstantOverride("outline_size", 2);
+            label.AddThemeConstantOverride("outline_size", 0);
             row.AddChild(label);
         }
         else
@@ -283,8 +311,8 @@ public partial class EmoteOverlay : CanvasLayer
             row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(width + 28, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
             var label = LabelAt(name, new(width, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
             label.Visible = showName;
-            label.AddThemeColorOverride("font_color", character.MapDrawingColor);
-            label.AddThemeColorOverride("font_outline_color", Colors.White); label.AddThemeConstantOverride("outline_size", 2); row.AddChild(label);
+            label.AddThemeColorOverride("font_color", PingText.ReadableColor(character.MapDrawingColor));
+            label.AddThemeConstantOverride("outline_size", 0); row.AddChild(label);
         }
         root.AddChild(row); messages.Add(row);
         // Put menus over messages as well as the vanilla top-right controls.

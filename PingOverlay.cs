@@ -85,8 +85,8 @@ public partial class PingOverlay : Control
                 if (angle < 0) angle += Math.Tau;
                 selected = (int)Math.Floor(angle / (Math.Tau / options.Length) + .5) % options.Length;
             }
-            PingText? text = selected >= 0 ? PingTargets.Describe(PingTargets.Local, options[selected]) : new("选择要发送的标记");
-            (text ?? new PingText("目标已失效")).Fill(preview, Colors.White); preview.Size = new(450, 54);
+            PingText? text = selected >= 0 ? PingTargets.Describe(PingTargets.Local, options[selected]) : new(LocalText.Get("ui.choose_ping"));
+            (text ?? new PingText(LocalText.Get("ui.invalid"))).Fill(preview, Colors.White); preview.Size = new(450, 54);
             preview.Position = new(Math.Clamp(center.X - 225, 0, Math.Max(0, Size.X - 450)), center.Y - 206); preview.Show();
         }
         else preview.Hide();

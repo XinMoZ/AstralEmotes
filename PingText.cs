@@ -26,10 +26,9 @@ public sealed record PingText(string Prefix, string Name = "", string Suffix = "
                 int from = Math.Max(offset, start), to = Math.Min(end, start + part.Text.Length);
                 if (to > from)
                 {
-                    label.PushColor(part.Color ?? baseColor);
-                    label.PushOutlineColor(Colors.Black); label.PushOutlineSize(part.Color.HasValue ? 1 : 0);
+                    label.PushColor(part.Color is { } color ? (baseColor.V < .5f ? ReadableColor(color) : color) : baseColor);
                     label.AddText(part.Text.Substring(from - start, to - from).Replace('\r', ' ').Replace('\n', ' '));
-                    label.Pop(); label.Pop(); label.Pop();
+                    label.Pop();
                 }
                 start += part.Text.Length;
             }
@@ -39,9 +38,18 @@ public sealed record PingText(string Prefix, string Name = "", string Suffix = "
         }
         label.Pop(); label.Pop();
     }
+    // Limit relative luminance for at least 4.5:1 contrast on the light bubble, preserving hue.
+    public static Color ReadableColor(Color color)
+    {
+        static float Linear(float c) => c <= .04045f ? c / 12.92f : MathF.Pow((c + .055f) / 1.055f, 2.4f);
+        float Luminance(Color c) => .2126f * Linear(c.R) + .7152f * Linear(c.G) + .0722f * Linear(c.B);
+        while (Luminance(color) > .16f) color = new Color(color.R * .96f, color.G * .96f, color.B * .96f, color.A);
+        return color;
+    }
     public static RichTextLabel Label(Vector2 size)
     {
         var label = new RichTextLabel { BbcodeEnabled = false, ScrollActive = false, MouseFilter = Control.MouseFilterEnum.Ignore, Size = size, AutowrapMode = TextServer.AutowrapMode.Off };
+        label.AddThemeConstantOverride("outline_size", 0);
         label.AddThemeFontSizeOverride("normal_font_size", 22);
         label.AddThemeFontOverride("normal_font", label.GetThemeFont("font", "Label"));
         return label;

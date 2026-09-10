@@ -8,6 +8,7 @@ public partial class SilhouetteOutline : CanvasGroup
         shader_type canvas_item;
         render_mode unshaded;
         uniform sampler2D screen_texture : hint_screen_texture, repeat_disable, filter_nearest;
+        uniform vec4 outline_color : source_color = vec4(1.0, 0.16, 0.57, 1.0);
         void fragment() {
             vec4 base = textureLod(screen_texture, SCREEN_UV, 0.0);
             float surrounding = 0.0;
@@ -18,7 +19,7 @@ public partial class SilhouetteOutline : CanvasGroup
             }
             float outer = surrounding * (1.0 - base.a);
             float alpha = base.a + outer;
-            vec3 premultiplied = base.rgb + vec3(1.0, 0.16, 0.57) * outer;
+            vec3 premultiplied = base.rgb + outline_color.rgb * outer;
             COLOR *= vec4(premultiplied / max(alpha, 0.0001), alpha);
         }
         """;

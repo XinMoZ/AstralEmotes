@@ -16,14 +16,19 @@ public static class SettingsIntegration
         var template = packed.Instantiate();
         try
         {
-            var source = PingTargets.Walk(template).OfType<NOpenFeedbackScreenButton>().FirstOrDefault();
+            var source = template.GetNodeOrNull<Control>("%GeneralSettings/VBoxContainer/SendFeedback");
             if (source == null) { GD.PushWarning("[AstralEmotes] native settings button template missing"); return; }
-            var button = (NOpenFeedbackScreenButton)source.Duplicate(14); // groups, scripts, instantiation; exclude signals
-            button.Name = "AstralEmotesSettings";
-            button.Ready += () => button.GetNode<MegaLabel>("Label").SetTextAutoSize("AstralEmotes · 模组配置");
+            var row = (Control)source.Duplicate(14); // groups, scripts, instantiation; exclude signals
+            row.Name = "AstralEmotesSettings";
+            var button = PingTargets.Walk(row).OfType<NOpenFeedbackScreenButton>().Single();
+            row.Ready += () =>
+            {
+                row.GetNode<MegaRichTextLabel>("Label").Text = LocalText.Get("ui.settings");
+                button.GetNode<MegaLabel>("Label").SetTextAutoSize(LocalText.Get("ui.configure"));
+            };
             button.Connect("Released", Callable.From<Control>(_ => EmoteOverlay.Instance?.OpenSettings()));
-            list.AddChild(button);
-            if (list.GetNodeOrNull<Control>("SendFeedback") is { } feedback) list.MoveChild(button, feedback.GetIndex());
+            list.AddChild(row);
+            if (list.GetNodeOrNull<Control>("SendFeedback") is { } feedback) list.MoveChild(row, feedback.GetIndex());
         }
         finally { template.Free(); }
     }

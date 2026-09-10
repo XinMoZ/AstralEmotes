@@ -78,3 +78,4 @@ Check(migrated.State.Selected == "102" && migrated.State.PingKey == "Alt", "lega
 Console.WriteLine("PASS: legacy settings migrate and new settings persist");
 
 RewardRegression.Run();
+LocalizationRegression.Run();

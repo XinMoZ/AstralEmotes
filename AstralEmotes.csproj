@@ -15,4 +15,4 @@
     <Compile Remove="qa/**/*.cs" />
     <Compile Remove="compat/**/*.cs" />
   </ItemGroup>
-</Project>
+<ItemGroup><EmbeddedResource Include="assets/localization.json" LogicalName="AstralEmotes.Localization" /></ItemGroup></Project>

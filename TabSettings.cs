@@ -17,15 +17,18 @@ public sealed class TabSettings
     public Saved State { get; private set; } = new();
     public Dictionary<string, List<int>> Groups { get; } = new();
     private Dictionary<string, string> names = new();
-    public string Name(string id) => names.GetValueOrDefault(id, id);
+    public Func<string, string>? NameProvider { get; set; }
+    public string Name(string id) => NameProvider?.Invoke(id) ?? names.GetValueOrDefault(id, id);
     public IEnumerable<string> Enabled => State.Order.Where(x => !State.Disabled.Contains(x));
     public TabSettings(string catalogPath, string settingsPath)
     {
         path = settingsPath;
         string legacy = Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(path))!, "SpireEmotes", "settings.json");
         if (!File.Exists(path) && File.Exists(legacy)) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.Copy(legacy, path); }
-        string namesPath = Path.Combine(Path.GetDirectoryName(catalogPath)!, "character_names.json");
-        if (File.Exists(namesPath)) names = JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(namesPath, Encoding.UTF8)) ?? new();
+        string textPath = Path.Combine(Path.GetDirectoryName(catalogPath)!, "localization.json");
+        TextCatalog? text = null;
+        try { if (File.Exists(textPath)) text = new(textPath); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }
         using var catalog = JsonDocument.Parse(File.ReadAllText(catalogPath, Encoding.UTF8));
         foreach (var item in catalog.RootElement.EnumerateArray())
         {
@@ -33,6 +36,7 @@ public sealed class TabSettings
             var match = Regex.Match(item.GetProperty("source").GetString() ?? "", @"^UT Item Emoji (\d+) ");
             if (!match.Success) continue;
             string group = match.Groups[1].Value;
+            if (text != null) names[group] = text.Get("zh", "category." + group);
             if (!Groups.TryGetValue(group, out var ids)) Groups[group] = ids = [];
             ids.Add(item.GetProperty("id").GetInt32());
         }

@@ -116,6 +116,41 @@ public partial class Main : Node
    if(seam.R>.8 || outside.R<.8 || outside.B<.3) throw new Exception($"composite outline failed: seam={seam}, outside={outside}");
   }
   lease.Dispose(); silhouette.QueueFree();
+  var allyBody = new Node2D { Position = new(700,720) }; AddChild(allyBody);
+  allyBody.AddChild(new Sprite2D { Texture=partTexture,Centered=false });
+  using (var redLease = new OutlineLease(allyBody, Colors.Red))
+  {
+   await Frames(5);
+   using var shot = GetViewport().GetTexture().GetImage();
+   var outside = shot.GetPixel(698,760);
+   if(outside.R < .8 || outside.G > .1 || outside.B > .1) throw new Exception("ally outline must be red");
+  }
+  allyBody.QueueFree();
+  var pale = new Color("ffffaa"); var darkened = PingText.ReadableColor(pale);
+  if(darkened.V >= pale.V || Math.Abs(darkened.H-pale.H)>.01 || PingText.ReadableColor(new("332211")) != new Color("332211")) throw new Exception("readable colors must retain hue and dark colors");
+  if(richMessage.GetThemeConstant("outline_size") != 0) throw new Exception("text outline remains");
+  LocalText.LanguageOverride = "en";
+  var english = LocalText.Message("ping.Orb", ("name",new("Alex", Colors.Green)), ("orb",new("Lightning",Colors.Yellow)));
+  if(english.Plain != "Alex has a Lightning Orb") throw new Exception("English template order mismatch");
+  string hostile = "[b]{power}[/b]";
+  var escaped = LocalText.Message("ping.Heal", ("name",new(hostile,Colors.Red)));
+  escaped.Fill(richMessage, Colors.Black);
+  if(richMessage.GetParsedText().Replace("\n", "") != "I'll heal " + hostile) throw new Exception("translation argument was reinterpreted");
+  var englishOverlay = new EmoteOverlay(); AddChild(englishOverlay); await Frames(5);
+  var englishControls = englishOverlay.GetChild<Control>(0);
+  if(!englishControls.GetChildren().OfType<Panel>().SelectMany(x=>x.GetChildren()).OfType<Label>().Any(l=>l.Text=="AstralEmotes settings")) throw new Exception("English settings header missing");
+  englishControls.GetChild<TextureButton>(0).EmitSignal(BaseButton.SignalName.Pressed);
+  await Capture("english-emoji-menu");
+  foreach(var panel in englishControls.GetChildren().OfType<Panel>()) panel.Hide();
+  englishControls.GetChild<TextureButton>(1).EmitSignal(BaseButton.SignalName.Pressed);
+  await Capture("english-phrase-menu");
+  foreach(var panel in englishControls.GetChildren().OfType<Panel>()) panel.Hide();
+  showCore.Invoke(englishOverlay,[1UL,Protocol.EmoteCount,english]);
+  await Frames(20); await Capture("english-message");
+  LocalText.LanguageOverride = "zh"; await Frames(3);
+  if(!englishControls.GetChildren().OfType<Panel>().SelectMany(x=>x.GetChildren()).OfType<Label>().Any(l=>l.Text=="AstralEmotes 设置")) throw new Exception("live language change did not refresh UI");
+  englishOverlay.QueueFree(); await Frames(2);
+  GD.Print("LOCALIZATION QA PASS: English menus, template order, literal substitutions, no text outlines, hue-preserving contrast, red ally outline");
   var pinPreview = new TextureRect { Texture=PingIcons.Pin(false),Position=new(900,410),Size=new(56,79),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize };
   AddChild(pinPreview); await Frames(2); await Capture("pin-preview"); pinPreview.QueueFree();
   GD.Print("STYLE QA PASS: toggle key, shared 22px font, safe colored text, composite-only outer outline");

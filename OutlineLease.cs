@@ -9,7 +9,7 @@ public sealed class OutlineLease : IDisposable
     private readonly Rid originalParent;
     private bool disposed;
     private readonly SilhouetteOutline group;
-    public OutlineLease(CanvasItem body)
+    public OutlineLease(CanvasItem body, Color? color = null)
     {
         this.body = body;
         Node? ancestor = body.GetParent();
@@ -17,6 +17,7 @@ public sealed class OutlineLease : IDisposable
         parent = ancestor as CanvasItem;
         originalParent = parent?.GetCanvasItem() ?? body.GetCanvas();
         group = new SilhouetteOutline { Name = "AstralEmotesSilhouette" };
+        if (color is { } tint) ((ShaderMaterial)group.Material).SetShaderParameter("outline_color", tint);
         body.GetParent().AddChild(group);
         body.GetParent().MoveChild(group, body.GetIndex());
         RenderingServer.CanvasItemSetParent(body.GetCanvasItem(), group.GetCanvasItem());

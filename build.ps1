@@ -22,6 +22,8 @@ try {
     $assetDestination = [IO.Path]::GetFullPath((Join-Path $destination 'assets'))
     $expectedDestination = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'dist/AstralEmotes/assets'))
     if ($assetDestination -ne $expectedDestination) { throw 'Unexpected asset destination' }
+    $legacyNames = Join-Path $assetDestination 'character_names.json'
+    if (Test-Path -LiteralPath $legacyNames) { Remove-Item -LiteralPath $legacyNames }
     Get-ChildItem -LiteralPath $assetDestination -File | Where-Object { $_.Name -match '^emote_\d+\.(png|json)$' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot ('assets/' + $_.Name))) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
     $version = (Get-Content -LiteralPath 'AstralEmotes.json' -Encoding UTF8 | ConvertFrom-Json).version
