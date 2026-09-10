@@ -13,6 +13,7 @@ public static class CombatRewardTargets
     private static readonly List<WeakReference<RewardsSet>> sets = [];
     private static void Postfix(RewardsSet set)
     {
+        RewardTargets.Track(set);
         sets.RemoveAll(x => !x.TryGetTarget(out var s) || !ReferenceEquals(s.Room, PingTargets.Run?.CurrentRoom));
         if (set.Room is CombatRoom) sets.Add(new(set));
     }

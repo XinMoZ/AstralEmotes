@@ -1,4 +1,6 @@
 using Godot;
+using MegaCrit.Sts2.Core.Nodes.Rewards;
+using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Entities.Powers;
 using MegaCrit.Sts2.Core.Nodes.Screens;
 using MegaCrit.Sts2.Core.Nodes.Screens.CardSelection;
@@ -37,6 +39,12 @@ public static class PingTargets
         if (Run is not { } run || hovered == null) return [];
         var ancestors = new List<Node>();
         for (Node? n = hovered; n != null; n = n.GetParent()) ancestors.Add(n);
+        if (ancestors.OfType<NRewardButton>().FirstOrDefault() is { Reward: { } reward })
+        {
+            var kind = reward switch { PotionReward => PingKind.RewardPotion, RelicReward => PingKind.RewardRelic, CardRemovalReward => PingKind.RewardRemoval, _ => (PingKind)0 };
+            ulong model = reward switch { PotionReward { Potion: { } p } => ModelKey(p), RelicReward { Relic: { } r } => ModelKey(r), _ => 0 };
+            return kind != 0 && RewardTargets.Find(Local, kind, model, reward) != null ? One(kind, model) : [];
+        }
         // The original NPower hover control defines the hit area (including its enlarged icon).
         if (ancestors.OfType<NPower>().FirstOrDefault()?.Model is { } power)
         {
@@ -50,6 +58,7 @@ public static class PingTargets
         {
             return slot.Entry switch
             {
+                MerchantCardRemovalEntry removal when removal.IsStocked => One(PingKind.ShopRemoval, 0),
                 MerchantCardEntry c when c.IsStocked && c.CreationResult?.Card is { } card => One(PingKind.ShopCard, ModelKey(card)),
                 MerchantPotionEntry p when p.Model != null => One(PingKind.ShopPotion, ModelKey(p.Model)),
                 MerchantRelicEntry r when r.Model != null => One(PingKind.ShopRelic, ModelKey(r.Model)),
@@ -169,7 +178,15 @@ public static class PingTargets
             case PingKind.DrawCard: model = pcs?.DrawPile.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "抽牌堆中有"; break;
             case PingKind.DiscardCard: model = pcs?.DiscardPile.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "弃牌堆中有"; break;
             case PingKind.ExhaustCard: model = pcs?.ExhaustPile.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "消耗堆中有"; break;
-            case PingKind.RewardCard: model = CombatRewardTargets.Find(sender, ping.Model); prefix = "奖励中有"; break;
+            case PingKind.RewardCard: model = CombatRewardTargets.Find(sender, ping.Model); prefix = "卡牌奖励中有"; break;
+            case PingKind.RewardPotion: case PingKind.RewardRelic: case PingKind.RewardRemoval:
+                var reward = RewardTargets.Find(sender, ping.Kind, ping.Model);
+                if (reward is CardRemovalReward) return new("奖励中有", "删除卡牌");
+                model = reward switch { PotionReward p => p.Potion, RelicReward r => r.Relic, _ => null }; prefix = "奖励中有"; break;
+            case PingKind.ShopRemoval:
+                if (ping.Model != 0 || run.CurrentRoom is not MerchantRoom merchant) return null;
+                var removal = merchant.Inventories.FirstOrDefault(i => i.Player.NetId == sender)?.CardRemovalEntry;
+                return removal is { IsStocked: true } ? new PingText("") { Parts = [new("售卖"), new("删除卡牌", PingText.Yellow), new("（"), new($"{removal.Cost}金币", PingText.Yellow), new("）")] } : null;
             case PingKind.HandCard: model = pcs?.Hand.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
             case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); prefix = "牌组中有"; break;
             case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;

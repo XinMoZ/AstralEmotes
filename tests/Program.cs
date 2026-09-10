@@ -76,3 +76,5 @@ File.WriteAllText(Path.Combine(migrationRoot, "SpireEmotes", "settings.json"), "
 var migrated = new TabSettings(catalog, Path.Combine(migrationRoot, "AstralEmotes", "settings.json"));
 Check(migrated.State.Selected == "102" && migrated.State.PingKey == "Alt", "legacy settings migration");
 Console.WriteLine("PASS: legacy settings migrate and new settings persist");
+
+RewardRegression.Run();

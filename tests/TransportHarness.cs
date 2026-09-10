@@ -31,6 +31,7 @@ namespace MegaCrit.Sts2.Core.Runs
     }
     public sealed class RunManager
     {
+        public RewardTestSynchronizer RewardsSetSynchronizer { get; } = new();
         public static RunManager Instance { get; set; } = new();
         public bool IsInProgress => true;
         public bool IsCleaningUp => false;
