@@ -18,8 +18,8 @@ public static class MerchantOfferTargets
             var kind = entry switch { MerchantCardEntry => PingKind.ShopCard, MerchantPotionEntry => PingKind.ShopPotion, MerchantRelicEntry => PingKind.ShopRelic, MerchantCardRemovalEntry => PingKind.ShopRemoval, _ => (PingKind)0 };
             var item = entry switch { MerchantCardEntry c => (AbstractModel?)c.CreationResult?.Card, MerchantPotionEntry p => p.Model, MerchantRelicEntry r => r.Model, _ => null };
             if (kind == 0 || (item == null && kind != PingKind.ShopRemoval)) continue;
-            string title = item switch { CardModel c => c.Title, PotionModel p => p.Title.GetFormattedText(), RelicModel r => r.Title.GetFormattedText(), _ => "删除卡牌" };
-            offers[(kind,item == null ? 0 : PingTargets.ModelKey(item))] = new PingText("") { Parts = [new("售卖"),new(title,item is CardModel card ? card.Pool.DeckEntryCardColor : PingText.Yellow),new("（"),new($"{entry.Cost}金币",PingText.Yellow),new("）")] };
+            string title = item switch { CardModel c => c.Title, PotionModel p => p.Title.GetFormattedText(), RelicModel r => r.Title.GetFormattedText(), _ => LocalText.Get("name.removal") };
+            offers[(kind,item == null ? 0 : PingTargets.ModelKey(item))] = LocalText.Message("ping.Shop", ("name", new(title,item is CardModel card ? card.Pool.DeckEntryCardColor : PingText.Yellow)), ("price", new(entry.Cost.ToString(), PingText.Yellow)));
         }
     }
     public static PingText? Find(ulong player, PingKind kind, ulong model)

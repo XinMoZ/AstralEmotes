@@ -28,6 +28,13 @@ public partial class Probe : Node
         var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
         GD.Print("GAME: " + game.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         var mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath);
+        var special = game.GetType("MegaCrit.Sts2.Core.Rewards.SpecialCardReward",true)!;
+        foreach (string field in new[] { "_card", "_customDescriptionEncounterSourceId" })
+            if (special.GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)==null) throw new Exception("Missing stolen-card field: " + field);
+        var bossType = game.GetType("MegaCrit.sts2.Core.Nodes.TopBar.NTopBarBossIcon",true)!;
+        if (bossType.GetProperty("ShouldOnlyShowSecondBossIcon",BindingFlags.Instance|BindingFlags.NonPublic)==null || bossType.GetField("_secondBossIcon",BindingFlags.Instance|BindingFlags.NonPublic)==null)
+            throw new Exception("Missing top-bar boss selector");
+        GD.Print("TARGET API PASS: stolen-card provenance and second-boss selectors present");
         int prepared = 0;
         foreach(var type in mod.GetTypes())
         {
