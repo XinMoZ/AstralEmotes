@@ -24,6 +24,7 @@ public partial class Main : Node
   scroll.ScrollVertical = 100000;
   await Frames(5);
   await Capture("emoji-last-page");
+  GetViewport().WarpMouse(new Vector2(100,500)); await Frames(2);
   overlay._Input(new InputEventMouseButton { ButtonIndex=MouseButton.Left,Pressed=true });
   if (panels[0].Visible) throw new Exception("outside click failed to close");
   controls.GetChild<TextureButton>(1).EmitSignal(BaseButton.SignalName.Pressed);
@@ -86,8 +87,8 @@ public partial class Main : Node
   {
    var bubble = text.GetParent().GetChildren().OfType<SpeechBubble>().Single();
    float glyph = text.GetThemeFont("normal_font").GetStringSize("字", HorizontalAlignment.Left, -1, 22).X;
-   if(bubble.Size.X < 9*glyph-.1f || Math.Abs(text.Position.X-glyph)>.1f || Math.Abs(bubble.Size.X-text.Size.X-2*glyph)>.1f) throw new Exception("bubble padding/minimum width mismatch");
-   if(minimum && Math.Abs(bubble.Size.X-9*glyph)>.1f) throw new Exception("short bubble should be nine glyphs wide");
+   if(bubble.Size.X < 10*glyph-.1f || Math.Abs(text.Position.X-1.5f*glyph)>.1f || Math.Abs(bubble.Size.X-text.Size.X-3*glyph)>.1f) throw new Exception("bubble padding/minimum width mismatch");
+   if(minimum && Math.Abs(bubble.Size.X-10*glyph)>.1f) throw new Exception("short bubble should be ten glyphs wide");
   }
   CheckBubble(richMessage,true);
   new PingText("准备治疗", "[color=red]用户名[/color]", "", Colors.Green).Fill(richMessage,Colors.Black);

@@ -273,8 +273,9 @@ public partial class EmoteOverlay : CanvasLayer
         {
             message ??= new PingText(Phrases[id - Protocol.EmoteCount]);
             var rich = PingText.Label(new(232, 86));
-            float padding = rich.GetThemeFont("normal_font").GetStringSize("字", HorizontalAlignment.Left, -1, 22).X;
-            float width = Math.Max(7 * padding, message.Lines.Max(line => rich.GetThemeFont("normal_font").GetStringSize(line, HorizontalAlignment.Left, -1, 22).X)) + 2 * padding;
+            float glyph = rich.GetThemeFont("normal_font").GetStringSize("字", HorizontalAlignment.Left, -1, 22).X;
+            float padding = 1.5f * glyph;
+            float width = Math.Max(7 * glyph, message.Lines.Max(line => rich.GetThemeFont("normal_font").GetStringSize(line, HorizontalAlignment.Left, -1, 22).X)) + 2 * padding;
             float height = Math.Max(38, message.Lines.Length * 30);
             var bubble = new SpeechBubble { Position = new(0, 6), Size = new(width, height + 15), Outline = true }; row.AddChild(bubble);
             rich.Position = new(padding, 9); rich.Size = new(width - 2 * padding, height); row.AddChild(rich); message.Fill(rich, Colors.Black);
