@@ -164,6 +164,27 @@ public partial class Main : Node
   if(controls.GetChildren().OfType<Button>().Any(x=>x.Text=="分类设置")) throw new Exception("standalone settings button remains");
   GD.Print("PING UI QA PASS: radial hover preview, focus-out, unfocused key rejection, custom key, invalid click consumed, settings entry removed");
   GD.Print("UI QA PASS: topbar clearance, category grid, settings, outside dismissal, all-off, both message layouts");
+  overlay.SetProcess(false);
+  var messageRows = (List<Control>)typeof(EmoteOverlay).GetField("messages",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(overlay)!;
+  var clockField = typeof(EmoteOverlay).GetField("clock",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  var clearMessages = typeof(EmoteOverlay).GetMethod("ClearMessages",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  var arrange = typeof(EmoteOverlay).GetMethod("ArrangeMessages",BindingFlags.Instance|BindingFlags.NonPublic)!;
+  clearMessages.Invoke(overlay,null);
+  panels[2].GetNode<SpinBox>("MessageDuration").Value = 2;
+  if(config.State.MessageDuration != 2) throw new Exception("duration setting was not applied");
+  clockField.SetValue(overlay,100d); show.Invoke(overlay,[1UL,Protocol.EmoteCount]);
+  clockField.SetValue(overlay,101d); show.Invoke(overlay,[1UL,Protocol.EmoteCount]);
+  overlay._Process(1.1);
+  if(messageRows.Count != 2) throw new Exception("new message failed to extend older message lifetime");
+  overlay._Process(.91);
+  if(messageRows.Count != 0) throw new Exception("shared expiration failed to clear the complete list");
+  for(int i=0;i<12;i++) show.Invoke(overlay,[1UL,Protocol.EmoteCount]);
+  arrange.Invoke(overlay,[false]);
+  if(messageRows.Count <= 5 || messageRows.Any(r=>r.Position.Y < toggle.Position.Y)) throw new Exception("message top boundary or obsolete five-message cap");
+  var removed = messageRows[0]; toggle.Position += new Vector2(0,150); arrange.Invoke(overlay,[false]);
+  if(messageRows.Contains(removed) || removed.Visible || messageRows.Any(r=>r.Position.Y < toggle.Position.Y)) throw new Exception("overflow was not removed immediately");
+  clearMessages.Invoke(overlay,null); panels[2].GetNode<SpinBox>("MessageDuration").Value = 6;
+  GD.Print("MESSAGE QA PASS: configurable duration, whole-list timer reset, button-aligned top limit and immediate overflow deletion");
   // Exercise the actual Godot metadata reader for every file, including fractional APNG delays.
   for(int id=0;id<Protocol.EmoteCount;id++)
   {

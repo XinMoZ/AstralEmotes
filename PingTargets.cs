@@ -148,7 +148,7 @@ public static class PingTargets
             var candidates = ping.Kind == PingKind.Ally ? combat?.Allies : combat?.Enemies;
             var creature = candidates?.FirstOrDefault(e => e.CombatId == ping.Target && e.IsAlive && e.Monster != null && ModelKey(e.Monster) == ping.Model);
             if (creature == null || creature.IsPlayer) return null;
-            string name = creature.IsEnemy && combat!.Enemies.Count(e => e.IsAlive) > 1 ? $"{creature.Name}{creature.CombatId}" : creature.Name;
+            string name = creature.IsEnemy ? EnemyNames.Display(creature.Name, creature.CombatId!.Value, combat!.Enemies.Where(e => e.IsAlive && e.CombatId.HasValue).Select(e => (e.CombatId!.Value, e.Name))) : creature.Name;
             return LocalText.Message("ping." + ping.Kind, ("name", Named(name, creature.IsEnemy ? Colors.Red : null)));
         }
         if (ping.Kind == PingKind.Orb)
@@ -181,7 +181,7 @@ public static class PingTargets
             var owner = ping.Kind == PingKind.SelfPower ? (ping.Target == sender ? player.Creature : null) : combat?.Enemies.FirstOrDefault(e => e.IsAlive && e.CombatId == ping.Target);
             var power = owner?.Powers.FirstOrDefault(p => ModelKey(p) == ping.Model);
             if (owner == null || power == null) return null;
-            string name = owner.IsEnemy && combat!.Enemies.Count(e => e.IsAlive) > 1 ? $"{owner.Name}{owner.CombatId}" : owner.Name;
+            string name = owner.IsEnemy ? EnemyNames.Display(owner.Name, owner.CombatId!.Value, combat!.Enemies.Where(e => e.IsAlive && e.CombatId.HasValue).Select(e => (e.CombatId!.Value, e.Name))) : owner.Name;
             return LocalText.Message("ping." + ping.Kind + (power.StackType == PowerStackType.Counter ? ".stacked" : ""),
                 ("name", Named(name, Colors.Red)), ("count", Named(power.DisplayAmount.ToString())), ("power", Named(power.Title.GetFormattedText())));
         }

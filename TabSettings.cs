@@ -12,6 +12,7 @@ public sealed class TabSettings
         public string Selected { get; set; } = "101";
         public string PingKey { get; set; } = "Alt";
         public int MessageBottomMargin { get; set; } = 300;
+        public double MessageDuration { get; set; } = 6;
     }
     private readonly string path;
     public Saved State { get; private set; } = new();
@@ -44,6 +45,7 @@ public sealed class TabSettings
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { State = new(); }
         State.Order = (State.Order ?? []).Where(Groups.ContainsKey).Distinct().Concat(Groups.Keys.OrderBy(x => x).Where(x => !(State.Order ?? []).Contains(x))).ToList();
         State.Disabled ??= []; State.Disabled.RemoveWhere(x => !Groups.ContainsKey(x));
+        State.MessageDuration = double.IsFinite(State.MessageDuration) && State.MessageDuration > 0 ? Math.Clamp(State.MessageDuration, .1, 3600) : 6;
         EnsureSelection();
     }
     public void EnsureSelection() { if (!Enabled.Contains(State.Selected)) State.Selected = Enabled.FirstOrDefault() ?? ""; }

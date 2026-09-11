@@ -27,6 +27,7 @@ public partial class EmoteOverlay : CanvasLayer
     private readonly Dictionary<Control, Tween> motions = new();
     private object? lastRun;
     private Vector2 layoutSize;
+    private float layoutTop;
     private double clock, expires;
     private bool dragging, moved;
     private Vector2 dragStart;
@@ -64,8 +65,11 @@ public partial class EmoteOverlay : CanvasLayer
         settings.AddChild(LocalizedLabel("ui.margin", new(16, 104), new(200, 32), 20));
         var margin = new SpinBox { MinValue = 200, MaxValue = 600, Step = 10, Value = tabs.State.MessageBottomMargin, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(margin);
         margin.ValueChanged += value => { tabs.State.MessageBottomMargin = (int)value; tabs.Save(); ArrangeMessages(false); };
-        settings.AddChild(LocalizedLabel("ui.categories", new(16, 148), new(438, 30), 18));
-        settingsScroll = new ScrollContainer { Position = new(16, 182), Size = new(438, 456), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        settings.AddChild(LocalizedLabel("ui.duration", new(16, 148), new(238, 32), 18));
+        var duration = new SpinBox { Name = "MessageDuration", MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration, Position = new(260, 144), Size = new(180, 40) }; settings.AddChild(duration);
+        duration.ValueChanged += value => { tabs.State.MessageDuration = value; tabs.Save(); if (messages.Count > 0) expires = clock + value; };
+        settings.AddChild(LocalizedLabel("ui.categories", new(16, 194), new(438, 30), 18));
+        settingsScroll = new ScrollContainer { Position = new(16, 228), Size = new(438, 410), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
@@ -277,7 +281,7 @@ public partial class EmoteOverlay : CanvasLayer
         picker.Position = new(size.X - picker.Size.X, 0);
         phrases.Position = new(size.X - phrases.Size.X, 0);
         settings.Position = (size - settings.Size) / 2;
-        if (layoutSize != size) { layoutSize = size; ArrangeMessages(false); }
+        if (layoutSize != size || layoutTop != emojiButton.Position.Y) { layoutSize = size; layoutTop = emojiButton.Position.Y; ArrangeMessages(false); }
         transport.Tick(clock);
         status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", transport.PeerCount.ToString()));
         if (messages.Count > 0)
@@ -329,13 +333,13 @@ public partial class EmoteOverlay : CanvasLayer
         root.MoveChild(picker, -1); root.MoveChild(phrases, -1);
         root.MoveChild(settings, -1);
         root.MoveChild(pingOverlay, -1);
-        while (messages.Count > 5 || (messages.Count > 1 && messages.Sum(x => x.Size.Y + 8) > MessageBottom - 100)) RemoveOldest();
-        expires = clock + 6;
+        expires = clock + tabs.State.MessageDuration;
         row.Position = new(layoutSize.X - 100 - row.Size.X + 30, MessageBottom - row.Size.Y);
         ArrangeMessages(true);
     }
     private void ArrangeMessages(bool animate)
     {
+        while (messages.Count > 0 && messages.Sum(x => x.Size.Y) + (messages.Count - 1) * 8 > MessageBottom - emojiButton.Position.Y) RemoveOldest();
         float y = MessageBottom;
         for (int i = messages.Count - 1; i >= 0; i--)
         {
@@ -348,7 +352,7 @@ public partial class EmoteOverlay : CanvasLayer
             tween.TweenProperty(row, "position", position, .18); motions[row] = tween;
         }
     }
-    private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.QueueFree(); }
+    private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.Hide(); row.QueueFree(); }
     private void ClearMessages() { while (messages.Count > 0) RemoveOldest(); }
     private float MessageBottom => layoutSize.Y - Math.Clamp(tabs.State.MessageBottomMargin, 200, 600);
     public override void _ExitTree() { Instance = null; transport.Dispose(); }
