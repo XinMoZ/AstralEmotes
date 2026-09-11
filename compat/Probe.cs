@@ -23,10 +23,11 @@ public partial class Probe : Node
                 if (!ProjectSettings.LoadResourcePack(args[2], false)) throw new Exception("Game resource pack failed to mount");
                 var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
                 var fontType = game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontType",true)!;
+                var needsSubstitution = game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontManager",true)!.GetMethod("NeedsFontSubstitution")!;
                 foreach (string language in new[] { "eng", "zhs", "zht", "jpn", "kor", "rus", "tha" })
                 {
                     string path = "res://themes/kreon_regular_glyph_space_one.tres";
-                    if (language != "eng")
+                    if ((bool)needsSubstitution.Invoke(null,[language])!)
                     {
                         string name = char.ToUpperInvariant(language[0]) + language[1..] + "FontPathSet";
                         var paths = Activator.CreateInstance(game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontPathSets." + name,true)!)!;
