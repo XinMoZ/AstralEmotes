@@ -155,7 +155,7 @@ public static class PingTargets
         {
             var target = run.GetPlayer(ping.Target);
             var orb = target?.PlayerCombatState?.OrbQueue.Orbs.FirstOrDefault(o => ModelKey(o) == ping.Model);
-            return orb == null || target == null ? null : LocalText.Message("ping.Orb",
+            return orb == null || target == null ? null : LocalText.Message(sender == ping.Target ? "ping.Orb.self" : "ping.Orb",
                 ("name", Named(PlayerName(target), target.Character.MapDrawingColor)), ("orb", Named(orb.Title.GetFormattedText())));
         }
         if (ping.Kind is >= PingKind.MapCaution and <= PingKind.MapFight)

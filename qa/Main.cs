@@ -20,6 +20,12 @@ public partial class Main : Node
   await Frames(6);
   var panels = controls.GetChildren().OfType<Panel>().ToArray();
   if (!panels[0].Visible || panels[0].Position.Y != 0) throw new Exception("emote picker must cover topbar");
+  var tabScroll = panels[0].GetChildren().OfType<ScrollContainer>().Last();
+  var tabPanel = tabScroll.GetChild<VBoxContainer>(0).GetChild<Panel>(0);
+  var tabArt = tabPanel.GetChildren().OfType<EmoteArt>().Single();
+  var tabName = tabPanel.GetChildren().OfType<Label>().Single();
+  if(tabPanel.Size != new Vector2(64,82) || tabArt.Size != new Vector2(58,54) || tabName.Position.Y < tabArt.Position.Y + tabArt.Size.Y || tabName.GetThemeFontSize("font_size") != 12) throw new Exception("compact tab layout regressed");
+  if(LocalText.Message("ping.Orb.self",("orb",new("闪电"))).Plain != "我有闪电充能球") throw new Exception("self orb message incorrect");
   await Capture("emoji-menu");
   var scroll = panels[0].GetChildren().OfType<ScrollContainer>().First();
   scroll.ScrollVertical = 100000;

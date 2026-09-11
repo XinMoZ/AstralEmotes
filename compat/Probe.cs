@@ -25,7 +25,7 @@ public partial class Probe : Node
                 var fontType = game.GetType("MegaCrit.Sts2.Core.Localization.Fonts.FontType",true)!;
                 foreach (string language in new[] { "eng", "zhs", "zht", "jpn", "kor", "rus", "tha" })
                 {
-                    string path = "res://themes/kreon_regular_shared.tres";
+                    string path = "res://themes/kreon_regular_glyph_space_one.tres";
                     if (language != "eng")
                     {
                         string name = char.ToUpperInvariant(language[0]) + language[1..] + "FontPathSet";

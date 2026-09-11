@@ -42,7 +42,7 @@ public partial class EmoteOverlay : CanvasLayer
         root.AddChild(emojiButton); root.AddChild(phraseButton);
         tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
         tabs.NameProvider = id => LocalText.Get("category." + id);
-        picker = Menu(new(672, 362)); phrases = Menu(new(380, 796));
+        picker = Menu(new(628, 362)); phrases = Menu(new(380, 796));
         root.AddChild(picker); root.AddChild(phrases);
         settings = Menu(new(470, 660)); root.AddChild(settings);
         pinButton = IconButton("pin-button.svg", new(66, 66), LocalText.Get("ui.pin")); root.AddChild(pinButton);
@@ -51,11 +51,11 @@ public partial class EmoteOverlay : CanvasLayer
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
         emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
         phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
-        status = LabelAt("", new(144, 6), new(512, 24), 14);
+        status = LabelAt("", new(100, 6), new(512, 24), 14);
         picker.AddChild(status);
-        scroll = new ScrollContainer { Position = new(144, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        scroll = new ScrollContainer { Position = new(100, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(scroll);
-        tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(122, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
+        tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(78, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(tabsScroll);
         settings.AddChild(LocalizedLabel("ui.settings", new(16, 10), new(340, 32), 22));
         var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
@@ -162,11 +162,11 @@ public partial class EmoteOverlay : CanvasLayer
         var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 8); tabsScroll.AddChild(list);
         foreach (string id in tabs.Enabled)
         {
-            var cell = new Panel { CustomMinimumSize = new(108, 110), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.category_tip", ("name", tabs.Name(id)), ("count", tabs.Groups[id].Count.ToString())) };
+            var cell = new Panel { CustomMinimumSize = new(64, 82), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.category_tip", ("name", tabs.Name(id)), ("count", tabs.Groups[id].Count.ToString())) };
             var box = Box(new("222222"), 10, 3); box.BorderColor = new(id == tabs.State.Selected ? "eeeeee" : "898989");
             cell.AddThemeStyleboxOverride("panel", box);
-            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(22, 6), Size = new(64, 60), ClipArea = tabsScroll });
-            var number = LabelAt(tabs.Name(id), new(5, 70), new(98, 34), 14); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
+            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(3, 1), Size = new(58, 54), ClipArea = tabsScroll });
+            var number = LabelAt(tabs.Name(id), new(3, 55), new(58, 25), 12); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
             list.AddChild(cell);
             cell.GuiInput += e =>
             {

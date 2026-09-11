@@ -21,11 +21,11 @@ public static class NativeFonts
     public static Font ForLanguage(string language)
     {
 #if UI_QA
-        string path = language == "zh" ? "res://themes/fonts/zhs/noto_sans_mono_cjksc_regular_shared.tres" : "res://themes/kreon_regular_shared.tres";
+        string path = language == "zh" ? "res://themes/fonts/zhs/noto_sans_mono_cjksc_regular_shared.tres" : "res://themes/kreon_regular_glyph_space_one.tres";
         return ResourceLoader.Exists(path) ? ResourceLoader.Load<Font>(path) : ThemeDB.FallbackFont;
 #else
         return FontManager.GetSubstituteFont(language, FontType.Regular)
-            ?? ResourceLoader.Load<Font>("res://themes/kreon_regular_shared.tres");
+            ?? ResourceLoader.Load<Font>("res://themes/kreon_regular_glyph_space_one.tres");
 #endif
     }
     public static Font Current => ForLanguage(Language);
