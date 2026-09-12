@@ -232,7 +232,7 @@ public static class PingTargets
             case PingKind.ShopCard: case PingKind.ShopPotion: case PingKind.ShopRelic: case PingKind.ShopRemoval:
                 return MerchantOfferTargets.Find(sender, ping.Kind, ping.Model);
         }
-        TextPart? title = model switch { CardModel c => Named(c.Title, c.Pool.DeckEntryCardColor), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => Named(r.Title.GetFormattedText()), _ => null };
+        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => Named(r.Title.GetFormattedText()), _ => null };
         return title == null ? null : LocalText.Message(template, ("name", title));
     }
 }

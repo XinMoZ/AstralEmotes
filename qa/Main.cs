@@ -108,6 +108,20 @@ public partial class Main : Node
    showCore.Invoke(overlay,[1UL,Protocol.EmoteCount,longMessage]);
    CheckBubble(controls.GetChildren().OfType<Control>().SelectMany(c=>c.GetChildren()).OfType<RichTextLabel>().Last(r=>r.GetParent() is not PingOverlay),false);
   }
+  var hoverLabel = PingText.Label(new(400,80)); AddChild(hoverLabel);
+  int opened = 0, closed = 0;
+  var hoverMessage = new PingText("") { Parts = [new("我有"), new("相信着你", Colors.Red, (_, show) => { if(show) opened++; else closed++; })] };
+  hoverMessage.Fill(hoverLabel, Colors.Black, interactive:true);
+  if(hoverLabel.GetParsedText()!="我有相信着你" || hoverLabel.MouseFilter!=Control.MouseFilterEnum.Pass) throw new Exception("card hover changed message text or ignored mouse");
+  hoverLabel.EmitSignal(RichTextLabel.SignalName.MetaHoverStarted, 1);
+  hoverLabel.EmitSignal(RichTextLabel.SignalName.MetaHoverEnded, 1);
+  hoverLabel.EmitSignal(RichTextLabel.SignalName.MetaHoverStarted, 1);
+  hoverLabel.Hide();
+  if(opened!=2 || closed!=2) throw new Exception("card preview did not close on exit/hide");
+  hoverLabel.Show(); hoverLabel.EmitSignal(RichTextLabel.SignalName.MetaHoverStarted, 1);
+  hoverLabel.QueueFree(); await Frames(2);
+  if(closed!=3) throw new Exception("card preview leaked after message removal");
+  GD.Print("CARD HOVER QA PASS: card-name metadata, hover exit, hidden and deleted message cleanup");
   colored.Fill(richMessage, Colors.Black);
   await Frames(4); await Capture("wrapped-messages");  var silhouette = new Node2D { Position=new(700,720) }; AddChild(silhouette);
   using var partImage = Image.CreateEmpty(80,80,false,Image.Format.Rgba8); partImage.Fill(Colors.White);

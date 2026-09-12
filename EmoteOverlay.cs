@@ -320,7 +320,7 @@ public partial class EmoteOverlay : CanvasLayer
             float width = Math.Max(7 * glyph, message.Lines.Max(line => rich.GetThemeFont("normal_font").GetStringSize(line, HorizontalAlignment.Left, -1, 22).X)) + 2 * padding;
             float height = Math.Max(38, message.Lines.Length * 30);
             var bubble = new SpeechBubble { Position = new(0, 6), Size = new(width, height + 15), Outline = true }; row.AddChild(bubble);
-            rich.Position = new(padding, 9); rich.Size = new(width - 2 * padding, height); row.AddChild(rich); message.Fill(rich, Colors.Black);
+            rich.Position = new(padding, 9); rich.Size = new(width - 2 * padding, height); row.AddChild(rich); message.Fill(rich, Colors.Black, interactive: true);
             row.Size = new(width + 112, Math.Max(94, height + 29));
             row.AddChild(new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, Texture = character.IconTexture, Position = new(width + 28, 0), StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = Control.MouseFilterEnum.Ignore, Size = new(56, 56) });
             var label = LabelAt(name, new(width, 60), new(112, 28), 16); label.HorizontalAlignment = HorizontalAlignment.Center;
