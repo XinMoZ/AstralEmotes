@@ -14,6 +14,16 @@ public partial class Main : Node
   var overlay = new EmoteOverlay(); AddChild(overlay);
   await Frames(6);
   var controls = overlay.GetChild<Control>(0);
+  var cover = new ColorRect { Position=new(800,400), Size=new(80,80), Color=Colors.Red }; controls.AddChild(cover);
+  var preview = new ColorRect { Position=new(800,400), Size=new(80,80), Color=Colors.Green }; AddChild(preview);
+  PreviewLayer.Raise(preview);
+  var previewLayer = (CanvasLayer)preview.GetParent();
+  await Frames(3);
+  using(var shot=GetViewport().GetTexture().GetImage())
+   if(shot.GetPixel(820,420).G < .9f) throw new Exception("preview obscured by message canvas layer");
+  preview.QueueFree(); cover.QueueFree(); await Frames(3);
+  if(GodotObject.IsInstanceValid(previewLayer)) throw new Exception("preview canvas layer leaked");
+  GD.Print("PREVIEW LAYER QA PASS: renders above message canvas and cleans up on close");
   var toggle = controls.GetChild<TextureButton>(0);
   if (toggle.Position.Y <= bar.Pause.Position.Y + bar.Pause.Size.Y) throw new Exception("button overlaps topbar");
   toggle.EmitSignal(BaseButton.SignalName.Pressed);

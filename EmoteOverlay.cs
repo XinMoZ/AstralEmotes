@@ -62,14 +62,11 @@ public partial class EmoteOverlay : CanvasLayer
         var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
         keyButton = new Button { Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey)), Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
         keyButton.Pressed += () => { captureKey = true; keyButton.Text = LocalText.Get("ui.capture"); };
-        settings.AddChild(LocalizedLabel("ui.margin", new(16, 104), new(200, 32), 20));
-        var margin = new SpinBox { MinValue = 200, MaxValue = 600, Step = 10, Value = tabs.State.MessageBottomMargin, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(margin);
-        margin.ValueChanged += value => { tabs.State.MessageBottomMargin = (int)value; tabs.Save(); ArrangeMessages(false); };
-        settings.AddChild(LocalizedLabel("ui.duration", new(16, 148), new(238, 32), 18));
-        var duration = new SpinBox { Name = "MessageDuration", MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration, Position = new(260, 144), Size = new(180, 40) }; settings.AddChild(duration);
+        settings.AddChild(LocalizedLabel("ui.duration", new(16, 104), new(238, 32), 18));
+        var duration = new SpinBox { Name = "MessageDuration", MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(duration);
         duration.ValueChanged += value => { tabs.State.MessageDuration = value; tabs.Save(); if (messages.Count > 0) expires = clock + value; };
-        settings.AddChild(LocalizedLabel("ui.categories", new(16, 194), new(438, 30), 18));
-        settingsScroll = new ScrollContainer { Position = new(16, 228), Size = new(438, 410), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        settings.AddChild(LocalizedLabel("ui.categories", new(16, 150), new(438, 30), 18));
+        settingsScroll = new ScrollContainer { Position = new(16, 184), Size = new(438, 454), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
@@ -354,6 +351,6 @@ public partial class EmoteOverlay : CanvasLayer
     }
     private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.Hide(); row.QueueFree(); }
     private void ClearMessages() { while (messages.Count > 0) RemoveOldest(); }
-    private float MessageBottom => layoutSize.Y - Math.Clamp(tabs.State.MessageBottomMargin, 200, 600);
+    private float MessageBottom => layoutSize.Y - 300;
     public override void _ExitTree() { Instance = null; transport.Dispose(); }
 }

@@ -13,6 +13,7 @@ public static class CardMessagePreview
         if (show)
         {
             var tip = NHoverTipSet.CreateAndShow(owner, new CardHoverTip(card), HoverTipAlignment.Left);
+            if (tip != null) PreviewLayer.Raise(tip);
             tip?.SetFollowOwner();
         }
     });

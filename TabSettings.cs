@@ -11,7 +11,6 @@ public sealed class TabSettings
         public HashSet<string> Disabled { get; set; } = [];
         public string Selected { get; set; } = "101";
         public string PingKey { get; set; } = "Alt";
-        public int MessageBottomMargin { get; set; } = 300;
         public double MessageDuration { get; set; } = 6;
     }
     private readonly string path;
