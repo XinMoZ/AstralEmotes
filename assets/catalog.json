@@ -2428,5 +2428,45 @@
     "id": 482,
     "source": "UT Item Emoji 306 08.png",
     "frames": 1
+  },
+  {
+    "id": 483,
+    "source": "UT Item Emoji 113 16.png",
+    "frames": 1
+  },
+  {
+    "id": 484,
+    "source": "UT Item Emoji 113 17.gif",
+    "frames": 40
+  },
+  {
+    "id": 485,
+    "source": "UT Item Emoji 113 18.png",
+    "frames": 1
+  },
+  {
+    "id": 486,
+    "source": "UT Item Emoji 113 19.gif",
+    "frames": 20
+  },
+  {
+    "id": 487,
+    "source": "UT Item Emoji 119 14.gif",
+    "frames": 30
+  },
+  {
+    "id": 488,
+    "source": "UT Item Emoji 119 15.gif",
+    "frames": 40
+  },
+  {
+    "id": 489,
+    "source": "UT Item Emoji 119 16.png",
+    "frames": 1
+  },
+  {
+    "id": 490,
+    "source": "UT Item Emoji 119 17.png",
+    "frames": 1
   }
 ]

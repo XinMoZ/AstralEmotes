@@ -1,4 +1,5 @@
 using Godot;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Nodes.Rewards;
 using MegaCrit.Sts2.Core.Rewards;
 using MegaCrit.Sts2.Core.Entities.Powers;
@@ -32,6 +33,7 @@ public static class PingTargets
     public static ulong Local => SessionContext.Service?.NetId ?? 0;
     public static ulong Context => Run is { } r ? PingSignal.Hash($"{r.CurrentActIndex}:{r.TotalFloor}:{r.RunLocation}") : 0;
     public static ulong ModelKey(AbstractModel model) => PingSignal.Hash(model is CardModel c ? $"{c.Id}:{c.CurrentUpgradeLevel}" : model.Id.ToString());
+    private static ulong? HandKey(CardModel card) => card.IsMutable && NetCombatCardDb.Instance.TryGetCardId(card, out var id) ? PingSignal.Hash($"hand:{id}:{ModelKey(card)}") : null;
     public static IEnumerable<Node> Walk(Node node)
     {
         yield return node;
@@ -93,6 +95,8 @@ public static class PingTargets
             if (n is NMapPoint map) return Many(new[] { PingKind.MapCaution, PingKind.MapLike, PingKind.MapMove, PingKind.MapFight }, MapKey(map.Point.coord));
             if (n is NMultiplayerPlayerState player && Contains(player.Hitbox, hovered.GetGlobalMousePosition()))
                 return Many(new[] { PingKind.Heal, PingKind.Cards, PingKind.Energy }, player.Player.NetId);
+            if (n is NCreature { Entity.Player: { } spritePlayer })
+                return Many([PingKind.Heal, PingKind.Cards, PingKind.Energy], spritePlayer.NetId);
             if (n is NCreature creature && creature.Entity.IsMonster && creature.Entity.CombatId is { } id)
                 return Many(creature.Entity.IsEnemy ? [PingKind.EnemyCaution, PingKind.EnemySolve, PingKind.EnemyFocus] : [PingKind.Ally], id, ModelKey(creature.Entity.Monster!));
             if (n is NEventOptionButton option) return One(PingKind.EventOption, PingSignal.Hash(option.Option.TextKey));
@@ -114,7 +118,7 @@ public static class PingTargets
                     return kind != 0 ? One(kind, ModelKey(card)) : [];
                 }
                 if (me?.Deck.Cards.Any(c => ModelKey(c) == ModelKey(card)) == true && (ancestors.Any(a => a.GetType().Name == "NDeckViewScreen") || card.Pile?.Type == MegaCrit.Sts2.Core.Entities.Cards.PileType.Deck)) return One(PingKind.DeckCard, ModelKey(card));
-                if (ancestors.Any(a => a is NHandCardHolder) && me?.PlayerCombatState?.Hand.Cards.Any(c => ModelKey(c) == ModelKey(card)) == true) return One(PingKind.HandCard, ModelKey(card));
+                if (ancestors.Any(a => a is NHandCardHolder) && me?.PlayerCombatState?.Hand.Cards.Contains(card) == true && HandKey(card) is { } handKey) return One(PingKind.HandCardInstance, handKey);
             }
             if (n is NPotion { Model: { } potion }) return One(PingKind.Potion, ModelKey(potion));
             if (n is NRelic { Model: { } relic }) return One(run.CurrentRoom is TreasureRoom && RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.Contains(relic) == true ? PingKind.TreasureRelic : PingKind.Relic, ModelKey(relic));
@@ -208,7 +212,12 @@ public static class PingTargets
                 if (reward is GoldReward gold) return LocalText.Message("ping.RewardGold", ("count", Named(gold.Amount.ToString())));
                 model = reward switch { PotionReward p => p.Potion, RelicReward r => r.Relic, SpecialCardReward c => RewardTargets.StolenCard(c), _ => null };
                 template = ping.Kind == PingKind.RewardStolenCard ? "ping.RewardStolenCard" : "ping.Reward"; break;
-            case PingKind.HandCard: model = pcs?.Hand.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
+            case PingKind.HandCard:
+            case PingKind.HandCardInstance:
+                var held = pcs?.Hand.Cards.FirstOrDefault(c => ping.Kind == PingKind.HandCardInstance ? HandKey(c) == ping.Model : ModelKey(c) == ping.Model);
+                if (held == null) return null;
+                int count = pcs!.Hand.Cards.Count(c => c.Id == held.Id);
+                return LocalText.Message(count > 1 ? "ping.HandMultiple" : "ping.Owned", ("name", CardMessagePreview.Name(held)), ("count", Named(count.ToString())));
             case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); template = "ping.DeckCard"; break;
             case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
             case PingKind.Relic: model = player.Relics.FirstOrDefault(c => ModelKey(c) == ping.Model); break;

@@ -5,7 +5,8 @@ namespace AstralEmotes;
 // No INetMessage implementation: optional mods must not change the game's message table.
 public static class Protocol
 {
-    public const int EmoteCount = 483;
+    public const int EmoteCount = 491;
+    private const int LegacyEmoteCount = 483;
     public const int Count = EmoteCount + 16;
     public const int Size = 16;
     public static byte[] Encode(byte kind, ushort emote, ulong nonce)
@@ -14,7 +15,9 @@ public static class Protocol
         "SEM1"u8.CopyTo(bytes);
         bytes[4] = 2;
         bytes[5] = kind;
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), emote);
+        // Reserve the original 483..498 wire IDs for phrases forever.
+        ushort wire = kind == 2 && emote < Count ? (ushort)(emote >= EmoteCount ? LegacyEmoteCount + emote - EmoteCount : emote >= LegacyEmoteCount ? emote + 16 : emote) : emote;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), wire);
         BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(8), nonce);
         return bytes;
     }
@@ -25,6 +28,8 @@ public static class Protocol
             return false;
         kind = bytes[5]; emote = BinaryPrimitives.ReadUInt16LittleEndian(bytes[6..]);
         nonce = BinaryPrimitives.ReadUInt64LittleEndian(bytes[8..]);
-        return kind <= 2 && (kind == 2 ? emote < Count : emote == 0);
+        bool valid = kind <= 2 && (kind == 2 ? emote < Count : emote == 0);
+        if (valid && kind == 2) emote = (ushort)(emote >= LegacyEmoteCount + 16 ? emote - 16 : emote >= LegacyEmoteCount ? EmoteCount + emote - LegacyEmoteCount : emote);
+        return valid;
     }
 }

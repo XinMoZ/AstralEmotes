@@ -188,8 +188,8 @@ namespace TransportTests
             absent.Tick(7); waiting.Tick(7.1); absent.Tick(7.2);
             if (absent.Seen.Any()) throw new Exception("expired pending emote replayed");
             Console.WriteLine("PASS: pending emotes expire without replaying to late peers");
-            waiting.Tick(8); waiting.Send(482); absent.Tick(8.1);
-            if (!absent.Seen.Contains((1UL, 482))) throw new Exception("high emote ID truncated");
+            waiting.Tick(8); waiting.Send(Protocol.EmoteCount - 1); absent.Tick(8.1);
+            if (!absent.Seen.Contains((1UL, Protocol.EmoteCount - 1))) throw new Exception("high emote ID truncated");
             waiting.Tick(9); waiting.Send(Protocol.EmoteCount + 9); absent.Tick(9.1);
             if (!absent.Seen.Contains((1UL, Protocol.EmoteCount + 9))) throw new Exception("preset phrase ID lost");
             Console.WriteLine("PASS: last emote and last phrase arrive at passive receiver without truncation");

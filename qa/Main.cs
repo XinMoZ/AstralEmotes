@@ -220,7 +220,7 @@ public partial class Main : Node
    if(typeof(EmoteArt).GetField("texture",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(art)==null) throw new Exception($"texture failed at {id}");
    art.QueueFree();
   }
-  GD.Print("ASSET QA PASS: all 483 textures and frame-time arrays loaded by production renderer");
+  GD.Print($"ASSET QA PASS: all {Protocol.EmoteCount} textures and frame-time arrays loaded by production renderer");
   GetTree().Quit();
  }
  private async Task Frames(int count) { for(int i=0;i<count;i++) await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); }

@@ -20,6 +20,13 @@ for (ushort id = 0; id < Protocol.Count; id++)
 }
 for (byte kind = 0; kind < 2; kind++)
     Check(Protocol.Decode(Protocol.Encode(kind, 0, 1234), out _, out _, out _), "handshake");
+for (int phrase = 0; phrase < 16; phrase++)
+{
+    var packet = Protocol.Encode(2, (ushort)(Protocol.EmoteCount + phrase), 1);
+    Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(packet.AsSpan(6)) == 483 + phrase, "legacy phrase wire ID preserved");
+}
+for (int id = 483; id < Protocol.EmoteCount; id++)
+    Check(System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(Protocol.Encode(2, (ushort)id, 1).AsSpan(6)) == id + 16, "new emote cannot become a legacy phrase");
 Check(!Protocol.Decode(Protocol.Encode(2, Protocol.Count, 0), out _, out _, out _), "out of catalog");
 Check(!Protocol.Decode(Protocol.Encode(3, 0, 0), out _, out _, out _), "unknown kind");
 Check(!Protocol.Decode(Protocol.Encode(0, 1, 0), out _, out _, out _), "invalid handshake");

@@ -9,7 +9,7 @@ public enum PingKind : ushort
     Heal, Cards, Energy, EnemyCaution, EnemySolve, EnemyFocus,
     MapCaution, MapLike, MapMove, MapFight, EventOption, TreasureRelic,
     ShopCard, ShopPotion, ShopRelic, DrawCard, DiscardCard, ExhaustCard, RewardCard, SelfPower, EnemyPower, RewardPotion, RewardRelic, RewardRemoval, ShopRemoval,
-    RewardGold, RewardCardOffer, RewardStolenCard, Orb, Ally, RestOption, Boss, SelfEnergy
+    RewardGold, RewardCardOffer, RewardStolenCard, Orb, Ally, RestOption, Boss, SelfEnergy, HandCardInstance
 }
 
 // Fixed numeric identifiers only. Names and counts always come from local game state.

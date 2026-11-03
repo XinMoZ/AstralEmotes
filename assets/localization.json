@@ -116,7 +116,8 @@
     "category.304": "多萝西·海兹",
     "category.305": "远野汉娜",
     "category.306": "橘雪莉",
-    "ping.Orb.self": "我有{orb}充能球"
+    "ping.Orb.self": "我有{orb}充能球",
+    "ping.HandMultiple": "我有{name}x{count}"
   },
   "en": {
     "ui.duration": "Message duration (seconds)",
@@ -235,6 +236,7 @@
     "category.304": "Dorothy Haze",
     "category.305": "Hanna Tono",
     "category.306": "Sherry Tachibana",
-    "ping.Orb.self": "I have a {orb} Orb"
+    "ping.Orb.self": "I have a {orb} Orb",
+    "ping.HandMultiple": "I have {name} x{count}"
   }
 }

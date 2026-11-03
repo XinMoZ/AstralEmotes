@@ -7,8 +7,12 @@ root = Path(__file__).resolve().parents[1]
 source = root.parent / 'starengine-emotes'
 output = root / 'assets'
 output.mkdir(exist_ok=True)
-files = sorted(p for p in source.iterdir() if p.suffix.lower() in ('.png', '.gif'))
-assert len(files) == 483, f'Expected 483, found {len(files)}'
+existing = json.loads((output / 'catalog.json').read_text(encoding='utf-8')) if (output / 'catalog.json').exists() else []
+assert [x['id'] for x in existing] == list(range(len(existing))), 'Non-contiguous catalog'
+known = {x['source'] for x in existing}
+files = [source / x['source'] for x in existing]
+files += sorted(p for p in source.iterdir() if p.suffix.lower() in ('.png', '.gif') and p.name not in known)
+assert all(p.is_file() for p in files), 'Existing catalog source is missing; never renumber assets'
 catalog = []
 gifs = {p.stem: i for i, p in enumerate(files) if p.suffix.lower() == ".gif"}
 for index, path in enumerate(files):
