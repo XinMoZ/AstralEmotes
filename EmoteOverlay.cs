@@ -218,7 +218,12 @@ public partial class EmoteOverlay : CanvasLayer
         label.AddThemeConstantOverride("outline_size", 0);
         label.AddThemeFontSizeOverride("font_size", fontSize); return label;
     }
-    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); dragging = captureKey = false; }
+    private void StopDragging() { dragging = false; dragScroll = null; }
+    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); StopDragging(); captureKey = false; }
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut) { StopDragging(); moved = false; }
+    }
     public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
     public override void _Input(InputEvent e)
     {
@@ -235,16 +240,21 @@ public partial class EmoteOverlay : CanvasLayer
             if (mouse.Pressed)
             {
                 moved = false; dragStart = root.GetGlobalMousePosition();
-                dragScroll = new[] { scroll, tabsScroll, settingsScroll }.FirstOrDefault(x => x.IsVisibleInTree() && x.GetGlobalRect().HasPoint(dragStart));
+                // Scrollbars own their complete press/motion/release sequence. Content dragging
+                // must not consume a scrollbar release, or the native grabber stays attached.
+                dragScroll = new[] { scroll, tabsScroll, settingsScroll }.FirstOrDefault(x => x.IsVisibleInTree() && x.GetGlobalRect().HasPoint(dragStart)
+                    && !(x.GetVScrollBar().IsVisibleInTree() && x.GetVScrollBar().GetGlobalRect().HasPoint(dragStart))
+                    && !(x.GetHScrollBar().IsVisibleInTree() && x.GetHScrollBar().GetGlobalRect().HasPoint(dragStart)));
                 dragging = dragScroll != null;
                 scrollStart = dragScroll?.ScrollVertical ?? 0;
                 var open = picker.Visible ? picker : settings.Visible ? settings : phrases;
                 if (!open.GetGlobalRect().HasPoint(dragStart)) { CloseMenus(); GetViewport().SetInputAsHandled(); }
             }
-            else { dragging = false; if (moved) GetViewport().SetInputAsHandled(); }
+            else { bool wasContentDrag = dragging && moved; StopDragging(); if (wasContentDrag) GetViewport().SetInputAsHandled(); }
         }
-        if (e is InputEventMouseMotion && dragging)
+        if (e is InputEventMouseMotion motion && dragging)
         {
+            if ((motion.ButtonMask & MouseButtonMask.Left) == 0) { StopDragging(); return; }
             float dy = (root.GetGlobalMousePosition().Y - dragStart.Y) / root.Scale.Y;
             if (Mathf.Abs(dy) > 6) moved = true;
             if (moved && dragScroll != null) { dragScroll.ScrollVertical = scrollStart - (int)dy; GetViewport().SetInputAsHandled(); }

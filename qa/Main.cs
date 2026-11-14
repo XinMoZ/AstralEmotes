@@ -38,6 +38,27 @@ public partial class Main : Node
   if(LocalText.Message("ping.Orb.self",("orb",new("闪电"))).Plain != "我有闪电充能球") throw new Exception("self orb message incorrect");
   await Capture("emoji-menu");
   var scroll = panels[0].GetChildren().OfType<ScrollContainer>().First();
+  foreach(var targetScroll in new[] { tabScroll, scroll })
+  {
+   targetScroll.ScrollVertical=0; await Frames(2);
+   var scrollbar=targetScroll.GetVScrollBar();
+   var origin=scrollbar.GlobalPosition+new Vector2(scrollbar.Size.X/2,10);
+   GetViewport().WarpMouse(origin); await Frames(2);
+   GetViewport().PushInput(new InputEventMouseButton { Position=origin,GlobalPosition=origin,ButtonIndex=MouseButton.Left,Pressed=true,ButtonMask=MouseButtonMask.Left });
+   if((bool)typeof(EmoteOverlay).GetField("dragging",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(overlay)!) throw new Exception("content drag captured native scrollbar");
+   var end=origin+new Vector2(0,70); GetViewport().WarpMouse(end);
+   GetViewport().PushInput(new InputEventMouseMotion { Position=end,GlobalPosition=end,Relative=new(0,70),ButtonMask=MouseButtonMask.Left });
+   await Frames(2);
+   GetViewport().PushInput(new InputEventMouseButton { Position=end,GlobalPosition=end,ButtonIndex=MouseButton.Left,Pressed=false });
+   if(targetScroll.ScrollVertical==0) throw new Exception("scrollbar did not drag while pressed");
+   int released=targetScroll.ScrollVertical;
+   var hover=end+new Vector2(0,40); GetViewport().WarpMouse(hover);
+   GetViewport().PushInput(new InputEventMouseMotion { Position=hover,GlobalPosition=hover,Relative=new(0,40) });
+   await Frames(2);
+   if(targetScroll.ScrollVertical!=released) throw new Exception("scrollbar still dragged after release");
+  }
+  tabScroll.ScrollVertical=0;
+  GD.Print("SCROLLBAR QA PASS: native tab and emote drag, release, and passive hover");
   scroll.ScrollVertical = 100000;
   await Frames(5);
   await Capture("emoji-last-page");
