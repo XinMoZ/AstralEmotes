@@ -49,6 +49,26 @@ public partial class Probe : Node
         var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
         GD.Print("GAME: " + game.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         var mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath);
+        var offers = mod.GetType("AstralEmotes.MerchantOfferTargets",true)!;
+        var purchasePatch = offers.GetNestedType("BeforePurchase",BindingFlags.NonPublic)!;
+        var targets = ((IEnumerable<MethodBase>)purchasePatch.GetMethod("TargetMethods",BindingFlags.NonPublic|BindingFlags.Static)!.Invoke(null,null)!).ToArray();
+        var merchantEntry = game.GetType("MegaCrit.Sts2.Core.Entities.Merchant.MerchantEntry",true)!;
+        bool modernMerchant = merchantEntry.GetMethod("OnTryPurchaseUnsynchronized") != null;
+        if (targets.Length != (modernMerchant ? 1 : 2) || targets.Any(t=>t.Name != (modernMerchant ? "OnTryPurchaseUnsynchronized" : "OnTryPurchaseWrapper")))
+            throw new Exception("Incorrect merchant purchase patch targets");
+        if(modernMerchant)
+        {
+            var sync = offers.GetField("merchantSynchronizer",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null) as PropertyInfo;
+            var getter = offers.GetField("getInventoryFor",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null) as MethodInfo;
+            if(sync == null || getter == null || getter.ReturnType != game.GetType("MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory") || getter.GetParameters().Single().ParameterType != game.GetType("MegaCrit.Sts2.Core.Entities.Players.Player"))
+                throw new Exception("Invalid merchant inventory adapter");
+        }
+        else if(offers.GetField("legacyInventories",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null) == null)
+            throw new Exception("Missing legacy merchant inventories");
+        var inventoryType = game.GetType("MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory",true)!;
+        var emptyInventory = Activator.CreateInstance(inventoryType, new object?[] { null });
+        offers.GetMethod("Capture")!.Invoke(null,[emptyInventory]);
+        GD.Print($"MERCHANT PASS: {(modernMerchant ? "synchronizer inventory / unified purchase" : "room inventory / legacy purchase and removal")}");
         var special = game.GetType("MegaCrit.Sts2.Core.Rewards.SpecialCardReward",true)!;
         foreach (string field in new[] { "_card", "_customDescriptionEncounterSourceId" })
             if (special.GetField(field,BindingFlags.Instance|BindingFlags.NonPublic)==null) throw new Exception("Missing stolen-card field: " + field);
