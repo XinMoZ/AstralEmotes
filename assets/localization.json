@@ -118,7 +118,9 @@
     "category.306": "橘雪莉",
     "ping.Orb.self": "我有{orb}充能球",
     "ping.HandMultiple": "我有{name}x{count}",
-    "category.130": "苍鲤"
+    "category.130": "苍鲤",
+    "ui.connected_names": "已连接的队友：",
+    "ui.connected_none": "暂无已连接的队友"
   },
   "en": {
     "ui.duration": "Message duration (seconds)",
@@ -239,6 +241,8 @@
     "category.306": "Sherry Tachibana",
     "ping.Orb.self": "I have a {orb} Orb",
     "ping.HandMultiple": "I have {name} x{count}",
-    "category.130": "Cangli"
+    "category.130": "Cangli",
+    "ui.connected_names": "Connected teammates:",
+    "ui.connected_none": "No teammates connected"
   }
 }

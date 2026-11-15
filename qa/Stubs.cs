@@ -13,6 +13,7 @@ namespace AstralEmotes
   public event Action<ulong,int>? Emote;
   public event Action<ulong,PingSignal>? Ping;
   public int PeerCount => 2;
+  public ulong[] ConnectedPeers { get; set; } = [2,3];
   public void Tick(double time) { }
   public bool Publish(int id) { Emote?.Invoke(1,id); return true; }
   public bool Publish(PingSignal ping) { Ping?.Invoke(1,ping); return true; }

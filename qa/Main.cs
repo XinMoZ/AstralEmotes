@@ -30,6 +30,13 @@ public partial class Main : Node
   await Frames(6);
   var panels = controls.GetChildren().OfType<Panel>().ToArray();
   if (!panels[0].Visible || panels[0].Position.Y != 0) throw new Exception("emote picker must cover topbar");
+  var peerStatus=(Label)typeof(EmoteOverlay).GetField("status",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(overlay)!;
+  if(peerStatus.MouseFilter==Control.MouseFilterEnum.Ignore || peerStatus.TooltipText.Split('\n').Length!=3 || !peerStatus.TooltipText.Contains("测试玩家")) throw new Exception("connected names tooltip missing");
+  var peerTransport=(EmoteTransport)typeof(EmoteOverlay).GetField("transport",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(overlay)!;
+  peerTransport.ConnectedPeers=[]; await Frames(2);
+  if(peerStatus.TooltipText!=LocalText.Get("ui.connected_none") || !peerStatus.Text.Contains("0")) throw new Exception("disconnected peer names remained in tooltip");
+  peerTransport.ConnectedPeers=[2,3]; await Frames(2);
+  GD.Print("PEER TOOLTIP QA PASS: hover enabled, connected names and immediate roster refresh");
   var tabScroll = panels[0].GetChildren().OfType<ScrollContainer>().Last();
   var tabPanel = tabScroll.GetChild<VBoxContainer>(0).GetChild<Panel>(0);
   var tabArt = tabPanel.GetChildren().OfType<EmoteArt>().Single();

@@ -24,6 +24,7 @@ public sealed class EmoteTransport : IDisposable
     private double retryAt;
     public event Action<ulong, int>? Emote;
     public event Action<ulong, PingSignal>? Ping;
+    public ulong[] ConnectedPeers => peers.Keys.OrderBy(id => id).ToArray();
     public int PeerCount => peers.Count;
     private static ulong Local => SessionContext.Service!.NetId;
     private bool Member(ulong id) => state != null && id != Local && SessionContext.Members.Contains(id);

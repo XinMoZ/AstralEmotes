@@ -23,6 +23,8 @@ public partial class EmoteOverlay : CanvasLayer
     private Button keyButton = null!;
     private TextureButton emojiButton = null!, phraseButton = null!;
     private Label status = null!;
+    private ulong[] tooltipPeers = [];
+    private double nextPeerNames;
     private readonly List<Control> messages = new();
     private readonly Dictionary<Control, Tween> motions = new();
     private object? lastRun;
@@ -53,6 +55,7 @@ public partial class EmoteOverlay : CanvasLayer
         emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
         phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
         status = LabelAt("", new(100, 6), new(512, 24), 14);
+        status.MouseFilter = Control.MouseFilterEnum.Pass;
         picker.AddChild(status);
         scroll = new ScrollContainer { Position = new(100, 34), Size = new(512, 316), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(scroll);
@@ -290,7 +293,15 @@ public partial class EmoteOverlay : CanvasLayer
         settings.Position = (size - settings.Size) / 2;
         if (layoutSize != size || layoutTop != emojiButton.Position.Y) { layoutSize = size; layoutTop = emojiButton.Position.Y; ArrangeMessages(false); }
         transport.Tick(clock);
-        status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", transport.PeerCount.ToString()));
+        var connected = transport.ConnectedPeers;
+        status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", connected.Length.ToString()));
+        if (!connected.SequenceEqual(tooltipPeers) || clock >= nextPeerNames)
+        {
+            tooltipPeers = connected; nextPeerNames = clock + 1;
+            var service = SessionContext.Service;
+            status.TooltipText = connected.Length == 0 || service == null ? LocalText.Get("ui.connected_none")
+                : LocalText.Get("ui.connected_names") + "\n" + string.Join("\n", connected.Select(id => PlatformUtil.GetPlayerNameRaw(service.Platform, id).Replace('\r', ' ').Replace('\n', ' ')));
+        }
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();

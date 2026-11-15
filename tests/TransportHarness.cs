@@ -134,6 +134,7 @@ namespace TransportTests
             using var a = new Endpoint(1); using var b = new Endpoint(2);
             a.Tick(0); b.Tick(0); a.Tick(.01); b.Tick(.01);
             if (a.Transport.PeerCount != 1 || b.Transport.PeerCount != 1) throw new Exception("handshake did not complete");
+            if (!a.Transport.ConnectedPeers.SequenceEqual(new ulong[] { 2 }) || !b.Transport.ConnectedPeers.SequenceEqual(new ulong[] { 1 })) throw new Exception("connected roster must identify handshaken peers only");
             a.Tick(.1); a.Send(7); b.Tick(.1);
             if (!b.Seen.Contains((1UL, 7))) throw new Exception("REPRO: B never sent; A's first emote was silently dropped");
             Console.WriteLine("PASS: passive peer receives first emote immediately after handshake");
