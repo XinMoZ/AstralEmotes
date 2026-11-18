@@ -10,6 +10,7 @@ public partial class EmoteOverlay : CanvasLayer
     public static string[] Phrases => Enumerable.Range(0, 16).Select(i => LocalText.Get($"phrase.{i}")).ToArray();
     private readonly EmoteTransport transport = new();
     private Control root = null!;
+    private LineEdit chat = null!;
     private Panel picker = null!, phrases = null!;
     private ScrollContainer scroll = null!;
     private ScrollContainer tabsScroll = null!, settingsScroll = null!;
@@ -73,6 +74,14 @@ public partial class EmoteOverlay : CanvasLayer
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
+        chat = new LineEdit { Visible = false, MaxLength = 80, Size = new(500, 48) };
+        root.AddChild(chat);
+        chat.TextSubmitted += value =>
+        {
+            if (!ReferenceEquals(lastRun, SessionContext.Key) || string.IsNullOrWhiteSpace(value) || transport.PublishChat(value)) chat.Hide();
+        };
+        chat.FocusExited += chat.Hide;
+        transport.Chat += (sender, text) => ShowMessageCore(sender, Protocol.EmoteCount, new PingText(text));
         transport.Emote += ShowMessage;
         transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
     }
@@ -225,7 +234,7 @@ public partial class EmoteOverlay : CanvasLayer
     private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); StopDragging(); captureKey = false; }
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut) { StopDragging(); moved = false; }
+        if (what == NotificationApplicationFocusOut) { chat?.Hide(); StopDragging(); moved = false; }
     }
     public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
     public override void _Input(InputEvent e)
@@ -235,6 +244,25 @@ public partial class EmoteOverlay : CanvasLayer
             if (key.Keycode != Key.Escape) { tabs.State.PingKey = key.Keycode.ToString(); tabs.Save(); }
             captureKey = false; keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
             GetViewport().SetInputAsHandled(); return;
+        }
+        if (chat.Visible && e is InputEventKey { Pressed: true, Keycode: Key.Escape })
+        {
+            chat.Hide();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
+        if (GetWindow().HasFocus() && root.Visible && SessionContext.Key != null && !chat.Visible &&
+            !picker.Visible && !phrases.Visible && !settings.Visible && !pingOverlay.Active &&
+            GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit) &&
+            e is InputEventKey { Keycode: Key.Enter or Key.KpEnter, Pressed: true, Echo: false } enter && !enter.IsCommandOrControlPressed() && !enter.AltPressed && !enter.ShiftPressed && !enter.MetaPressed)
+        {
+            chat.Text = "";
+            chat.PlaceholderText = LocalText.Get("ui.chat");
+            chat.Show();
+            chat.GrabFocus();
+            pingOverlay.Hide();
+            GetViewport().SetInputAsHandled();
+            return;
         }
         if (!root.Visible || (!picker.Visible && !phrases.Visible && !settings.Visible)) return;
         if (e is InputEventKey { Keycode: Key.Escape, Pressed: true }) { CloseMenus(); GetViewport().SetInputAsHandled(); return; }
@@ -269,10 +297,10 @@ public partial class EmoteOverlay : CanvasLayer
         clock += delta;
         var run = RunManager.Instance;
         var current = SessionContext.Key;
-        if (!ReferenceEquals(current, lastRun)) { ClearMessages(); CloseMenus(); pingOverlay.Cancel(); lastRun = current; }
+        if (!ReferenceEquals(current, lastRun)) { chat.Hide(); ClearMessages(); CloseMenus(); pingOverlay.Cancel(); lastRun = current; }
         root.Visible = current != null || settings.Visible;
         emojiButton.Visible = phraseButton.Visible = pinButton.Visible = current != null && !settings.Visible;
-        pingOverlay.Visible = current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
+        pingOverlay.Visible = !chat.Visible && current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
         var viewport = GetViewport().GetVisibleRect().Size;
         float scale = Mathf.Min(viewport.X / 1920, viewport.Y / 1080);
         root.Scale = Vector2.One * scale;
@@ -287,6 +315,7 @@ public partial class EmoteOverlay : CanvasLayer
         emojiButton.Position = new(size.X - 76, top);
         phraseButton.Position = new(size.X - 76, top + 94);
         pinButton.Position = new(size.X - 76, top + 168);
+        chat.Position = new(size.X - chat.Size.X - 100, size.Y - 288);
         pingOverlay.Size = size;
         picker.Position = new(size.X - picker.Size.X, 0);
         phrases.Position = new(size.X - phrases.Size.X, 0);
@@ -305,7 +334,16 @@ public partial class EmoteOverlay : CanvasLayer
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();
-            else foreach (var row in messages) row.Modulate = new Color(1, 1, 1, (float)Math.Clamp((expires - clock) / .5, 0, 1));
+            else
+            {
+                float fade = (float)Math.Clamp((expires - clock) / .5, 0, 1);
+                foreach (var row in messages)
+                {
+                    var bubble = row.GetChild<SpeechBubble>(0);
+                    bool hovered = bubble.GetGlobalRect().HasPoint(bubble.GetGlobalMousePosition());
+                    row.Modulate = new Color(1, 1, 1, fade * (hovered ? .3f : 1f));
+                }
+            }
         }
     }
     private void ShowMessage(ulong sender, int id)

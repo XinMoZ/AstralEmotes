@@ -1,6 +1,7 @@
 {
   "zh": {
     "ui.duration": "消息消失计时（秒）",
+    "ui.chat": "输入消息，Enter 发送，Esc 关闭",
     "ui.emoji": "表情",
     "ui.phrases": "定型文",
     "ui.pin": "标记（按设置中的按键切换或点击）",
@@ -124,6 +125,7 @@
   },
   "en": {
     "ui.duration": "Message duration (seconds)",
+    "ui.chat": "Enter to send, Esc to cancel",
     "ui.emoji": "Emotes",
     "ui.phrases": "Quick chat",
     "ui.pin": "Ping (toggle with your configured key or click)",

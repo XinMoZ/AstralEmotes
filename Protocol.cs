@@ -2,6 +2,49 @@ using System.Buffers.Binary;
 
 namespace AstralEmotes;
 
+internal static class ChatPacket
+{
+    internal const int Channel = 5457230;
+    internal const int Header = 12, MaxBytes = 80;
+    private static readonly System.Text.UTF8Encoding Utf8 = new(false, true);
+
+    internal static string Prepare(string text)
+    {
+        var result = new System.Text.StringBuilder();
+        int bytes = 0;
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(text.Trim());
+        while (elements.MoveNext())
+        {
+            var element = elements.GetTextElement();
+            if (element.Any(char.IsControl)) continue;
+            bytes += Utf8.GetByteCount(element);
+            if (bytes > MaxBytes) break;
+            result.Append(element);
+        }
+        return result.ToString().TrimEnd();
+    }
+
+    internal static byte[] Encode(string text, ulong nonce)
+    {
+        var packet = new byte[Header + Utf8.GetByteCount(text)];
+        "AEC\u0001"u8.CopyTo(packet);
+        BinaryPrimitives.WriteUInt64LittleEndian(packet.AsSpan(4), nonce);
+        Utf8.GetBytes(text, packet.AsSpan(Header));
+        return packet;
+    }
+
+    internal static bool Decode(byte[] packet, ulong nonce, out string text)
+    {
+        text = "";
+        if (packet.Length <= Header || packet.Length > Header + MaxBytes ||
+            !packet.AsSpan(0, 4).SequenceEqual("AEC\u0001"u8) ||
+            BinaryPrimitives.ReadUInt64LittleEndian(packet.AsSpan(4)) != nonce) return false;
+        try { text = Utf8.GetString(packet, Header, packet.Length - Header).Trim(); }
+        catch (System.Text.DecoderFallbackException) { return false; }
+        return text.Length > 0 && !text.Any(char.IsControl);
+    }
+}
+
 // No INetMessage implementation: optional mods must not change the game's message table.
 public static class Protocol
 {

@@ -14,6 +14,31 @@ public partial class Main : Node
   var overlay = new EmoteOverlay(); AddChild(overlay);
   await Frames(6);
   var controls = overlay.GetChild<Control>(0);
+  if (OS.GetCmdlineUserArgs().Contains("--chat-test"))
+  {
+   overlay._Input(new InputEventKey { Keycode = Key.Enter, Pressed = true });
+   var editor = controls.GetChildren().OfType<LineEdit>().Single();
+   if (!editor.Visible || !editor.HasFocus()) throw new Exception("Enter did not focus chat");
+   editor.Text = "[b]聊天";
+   editor.EmitSignal(LineEdit.SignalName.TextSubmitted, editor.Text);
+   var bubble = controls.GetChildren().OfType<Control>().SelectMany(row => row.GetChildren()).OfType<SpeechBubble>().Single();
+   var row = bubble.GetParent<Control>();
+   if (editor.Visible || row.GetChildren().OfType<RichTextLabel>().Single().GetParsedText() != editor.Text) throw new Exception("chat submission");
+   await Frames(24);
+   // Position the bubble under the pointer even on desktops that restrict cursor warping.
+   row.GlobalPosition += bubble.GetGlobalMousePosition() - bubble.GetGlobalRect().GetCenter();
+   overlay._Process(0);
+   if (!Mathf.IsEqualApprox(row.Modulate.A, .3f)) throw new Exception("bubble hover");
+   row.GlobalPosition += new Vector2(0, 200);
+   overlay._Process(0);
+   if (!Mathf.IsEqualApprox(row.Modulate.A, 1)) throw new Exception("bubble hover exit");
+   overlay._Input(new InputEventKey { Keycode = Key.KpEnter, Pressed = true });
+   overlay._Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
+   if (editor.Visible) throw new Exception("Escape did not close chat");
+   GD.Print("CHAT UI PASS");
+   GetTree().Quit();
+   return;
+  }
   var cover = new ColorRect { Position=new(800,400), Size=new(80,80), Color=Colors.Red }; controls.AddChild(cover);
   var preview = new ColorRect { Position=new(800,400), Size=new(80,80), Color=Colors.Green }; AddChild(preview);
   PreviewLayer.Raise(preview);

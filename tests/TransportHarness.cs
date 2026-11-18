@@ -71,7 +71,7 @@ namespace Steamworks
     {
         public static bool FailNextReceive;
         public static bool HoldAcknowledgements;
-        public static readonly Dictionary<ulong, Queue<(ulong Sender, byte[] Data)>> Queues = new();
+        public static readonly Dictionary<(ulong, int), Queue<(ulong Sender, byte[] Data)>> Queues = new();
         public static bool AcceptSessionWithUser(ref SteamNetworkingIdentity identity) => true;
         public static bool CloseChannelWithUser(ref SteamNetworkingIdentity identity, int channel) => true;
         public static EResult SendMessageToUser(ref SteamNetworkingIdentity identity, IntPtr data, uint size, int flags, int channel)
@@ -79,7 +79,7 @@ namespace Steamworks
             var bytes = new byte[size]; Marshal.Copy(data, bytes, 0, bytes.Length);
             if (HoldAcknowledgements && bytes[5] == 1) return EResult.k_EResultOK;
             var id = identity.GetSteamID64();
-            if (!Queues.TryGetValue(id, out var queue)) Queues[id] = queue = new();
+            if (!Queues.TryGetValue((id, channel), out var queue)) Queues[(id, channel)] = queue = new();
             queue.Enqueue((MegaCrit.Sts2.Core.Runs.RunManager.Instance.NetService.NetId, bytes));
             return EResult.k_EResultOK;
         }
@@ -87,7 +87,7 @@ namespace Steamworks
         {
             if (FailNextReceive) { FailNextReceive = false; throw new InvalidOperationException("simulated transient Steam failure"); }
             var local = MegaCrit.Sts2.Core.Runs.RunManager.Instance.NetService.NetId;
-            if (!Queues.TryGetValue(local, out var queue)) return 0;
+            if (!Queues.TryGetValue((local, channel), out var queue)) return 0;
             int count = 0;
             while (count < max && queue.TryDequeue(out var item))
             {
@@ -151,6 +151,20 @@ namespace TransportTests
                 if (!b.Seen.Contains((1UL, i))) throw new Exception("passive receiver lost message near heartbeat");
             }
             Console.WriteLine("PASS: B receives continuously without ever publishing");
+            string? delivered = null;
+            b.Transport.Chat += (sender, text) => delivered = sender == 1 ? text : null;
+            a.Tick(17);
+            var chat = new string('x', 76) + "🌟尾";
+            if (!a.Transport.PublishChat(chat) || a.Send(1)) throw new Exception("chat send/cooldown");
+            b.Tick(17);
+            if (delivered != new string('x', 76) + "🌟") throw new Exception("chat UTF-8 boundary or channel delivery");
+            var packet = ChatPacket.Encode("[b]你好", 123);
+            if (!ChatPacket.Decode(packet, 123, out var plain) || plain != "[b]你好" ||
+                ChatPacket.Decode(packet, 124, out _)) throw new Exception("chat nonce or literal text");
+            packet[^1] = 0xff;
+            if (ChatPacket.Decode(packet, 123, out _)) throw new Exception("invalid chat UTF-8 accepted");
+            Console.WriteLine("PASS: passive chat delivery, shared cooldown, literal text, strict UTF-8 and nonce");
+
 
             Steamworks.SteamNetworkingMessages.Queues.Clear();
             using var early = new Endpoint(1); using var late = new Endpoint(2);
@@ -204,7 +218,7 @@ namespace TransportTests
             Console.WriteLine("PASS: passive receiver does not require reciprocal acknowledgement");
             int accepted = unconfirmedB.Seen.Count;
             ulong currentNonce = (ulong)typeof(EmoteTransport).GetField("nonce",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(unconfirmedB.Transport)!;
-            var queue = Steamworks.SteamNetworkingMessages.Queues[2];
+            var queue = Steamworks.SteamNetworkingMessages.Queues[(2, 0x53454D)];
             queue.Enqueue((999UL, Protocol.Encode(2, 25, currentNonce)));
             queue.Enqueue((1UL, Protocol.Encode(2, 9999, currentNonce)));
             queue.Enqueue((1UL, Protocol.Encode(2, 25, currentNonce ^ 1)));
