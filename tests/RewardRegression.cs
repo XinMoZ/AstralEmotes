@@ -18,18 +18,18 @@ namespace MegaCrit.Sts2.Core.Rewards
     public class RelicReward : Reward { public MegaCrit.Sts2.Core.Models.AbstractModel? Relic; }
     public class CardRemovalReward : Reward { }
     public class GoldReward : Reward { public int Amount; }
-    public class CardReward : Reward { }
+    public class CardReward : Reward { public List<MegaCrit.Sts2.Core.Models.CardModel> Cards = []; public event Action? AfterGenerated; public void Generate() => AfterGenerated?.Invoke(); }
     public class SpecialCardReward(MegaCrit.Sts2.Core.Models.CardModel card, string source) : Reward
     {
         private readonly MegaCrit.Sts2.Core.Models.CardModel _card = card;
         private readonly MegaCrit.Sts2.Core.Models.ModelId _customDescriptionEncounterSourceId = new(source);
     }
     public class LinkedRewardSet : Reward { public List<Reward> Rewards = []; }
-    public class RewardsSet { public Player Player = new() { NetId = 1 }; public List<Reward> Rewards = []; }
+    public class RewardsSet { public object Room = new MegaCrit.Sts2.Core.Rooms.CombatRoom(); public Player Player = new() { NetId = 1 }; public List<Reward> Rewards = []; }
 }
 namespace AstralEmotes
 {
-    public static class PingTargets { public static ulong Context = 77; public static ulong ModelKey(MegaCrit.Sts2.Core.Models.AbstractModel model) => model.Key; }
+    public static class PingTargets { public static ulong Context = 77; public static RewardTestRun Run = new(); public static ulong ModelKey(MegaCrit.Sts2.Core.Models.AbstractModel model) => model.Key; }
 }
 public static class RewardRegression
 {
@@ -75,5 +75,39 @@ public static class RewardRegression
         PingTargets.Context++;
         Check(RewardTargets.Find(1,PingKind.RewardRemoval,0)==null);
         Console.WriteLine("PASS: rewards validate owner, type, model, exact UI instance, linked rewards, post-claim delivery, completed/removed rewards and room context");
+    }
+}
+
+namespace HarmonyLib { [AttributeUsage(AttributeTargets.Class)] public class HarmonyPatch(Type type, string method) : Attribute { public Type Target = type; public string Method = method; } }
+namespace MegaCrit.Sts2.Core.Rooms { public class CombatRoom { } public class EventRoom { } }
+namespace MegaCrit.Sts2.Core.Multiplayer.Game { public class RewardsSetSynchronizer { public void BeginRewardsSet() { } } }
+namespace AstralEmotes { public class RewardTestRun { public object CurrentRoom = new MegaCrit.Sts2.Core.Rooms.EventRoom(); } }
+public static class EventRewardRegression
+{
+    public static void Run()
+    {
+        void Check(bool value) { if (!value) throw new Exception("event card provenance regression"); }
+        var card = new MegaCrit.Sts2.Core.Models.CardModel(801);
+        CombatRewardTargets.TrackEvent(1, [card]);
+        Check(ReferenceEquals(CombatRewardTargets.Find(1, 801, card), card));
+        Check(CombatRewardTargets.Find(2, 801) == null);
+        Check(CombatRewardTargets.Find(1, 802) == null);
+        Check(CombatRewardTargets.Find(1, 801, new(801)) == null);
+        PingTargets.Run.CurrentRoom = new MegaCrit.Sts2.Core.Rooms.CombatRoom();
+        CombatRewardTargets.TrackEvent(1, [new(802)]);
+        Check(CombatRewardTargets.Find(1, 802) == null);
+        PingTargets.Context++;
+        Check(CombatRewardTargets.Find(1, 801) == null);
+        PingTargets.Run.CurrentRoom = new MegaCrit.Sts2.Core.Rooms.EventRoom();
+        var reward = new CardReward();
+        var set = new RewardsSet { Room = PingTargets.Run.CurrentRoom, Rewards = [reward] };
+        typeof(CombatRewardTargets).GetMethod("Prefix", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, [set]);
+        reward.Cards.Add(card); reward.Generate();
+        Check(CombatRewardTargets.Find(1, 801, card) == card);
+        reward.SuccessfullySelected = true;
+        Check(CombatRewardTargets.Find(1, 801) == card);
+        PingTargets.Context++; reward.Generate();
+        Check(CombatRewardTargets.Find(1, 801) == null);
+        Console.WriteLine("PASS: event reward cards validate player, model, exact instance, room, generation timing and delayed delivery");
     }
 }

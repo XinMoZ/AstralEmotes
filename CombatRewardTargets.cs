@@ -14,7 +14,7 @@ public static class CombatRewardTargets
     {
         RewardTargets.Track(set);
         offers.RemoveAll(x => x.Context != PingTargets.Context);
-        if (set.Room is not CombatRoom) return;
+        if (set.Room is not (CombatRoom or EventRoom)) return;
         ulong context = PingTargets.Context;
         foreach (var reward in set.Rewards.OfType<CardReward>())
         {
@@ -29,6 +29,16 @@ public static class CombatRewardTargets
                 }
             }
             Capture(); reward.AfterGenerated += Capture;
+        }
+    }
+    public static void TrackEvent(ulong player, IEnumerable<CardModel> cards)
+    {
+        if (PingTargets.Run?.CurrentRoom is not EventRoom) return;
+        offers.RemoveAll(x => x.Context != PingTargets.Context);
+        foreach (var card in cards)
+        {
+            if (!offers.Any(x => x.Context == PingTargets.Context && x.Player == player && ReferenceEquals(x.Card, card)))
+                offers.Add(new(PingTargets.Context, player, PingTargets.ModelKey(card), card));
         }
     }
     public static CardModel? Find(ulong player, ulong model, CardModel? exact = null)

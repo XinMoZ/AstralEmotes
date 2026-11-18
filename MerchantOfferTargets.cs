@@ -23,7 +23,7 @@ public static class MerchantOfferTargets
             var item = entry switch { MerchantCardEntry c => (AbstractModel?)c.CreationResult?.Card, MerchantPotionEntry p => p.Model, MerchantRelicEntry r => r.Model, _ => null };
             if (kind == 0 || (item == null && kind != PingKind.ShopRemoval)) continue;
             string title = item switch { CardModel c => c.Title, PotionModel p => p.Title.GetFormattedText(), RelicModel r => r.Title.GetFormattedText(), _ => LocalText.Get("name.removal") };
-            offers[(kind,item == null ? 0 : PingTargets.ModelKey(item))] = LocalText.Message("ping.Shop", ("name", item is CardModel card ? CardMessagePreview.Name(card) : new(title, PingText.Yellow)), ("price", new(entry.Cost.ToString(), PingText.Yellow)));
+            offers[(kind,item == null ? 0 : PingTargets.ModelKey(item))] = LocalText.Message("ping.Shop", ("name", item switch { CardModel card => CardMessagePreview.Name(card), RelicModel relic => RelicMessagePreview.Name(relic), _ => new(title, PingText.Yellow) }), ("price", new(entry.Cost.ToString(), PingText.Yellow)));
         }
     }
     public static PingText? Find(ulong player, PingKind kind, ulong model)

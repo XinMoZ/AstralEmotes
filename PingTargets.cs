@@ -104,7 +104,7 @@ public static class PingTargets
             {
                 if (card.IsMutable && card.Owner != null && card.Owner.NetId != Local) return [];
                 var me = run.GetPlayer(Local);
-                if (ancestors.OfType<NCardRewardSelectionScreen>().Any())
+                if (ancestors.Any(x => x is NCardRewardSelectionScreen or NSimpleCardSelectScreen))
                     return CombatRewardTargets.Find(Local, ModelKey(card), card) != null ? One(PingKind.RewardCard, ModelKey(card)) : [];
                 if (ancestors.OfType<NCardPileScreen>().FirstOrDefault() is { } pileScreen)
                 {
@@ -260,7 +260,7 @@ public static class PingTargets
             };
             if (pile != null) return DescribeCardGroup(groupedCard, pile, template);
         }
-        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => Named(r.Title.GetFormattedText()), _ => null };
+        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => RelicMessagePreview.Name(r), _ => null };
         return title == null ? null : LocalText.Message(template, ("name", title));
     }
 }

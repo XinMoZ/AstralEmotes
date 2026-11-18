@@ -3,4 +3,4 @@
   <ItemGroup><Compile Include="../Protocol.cs" Link="Protocol.cs" /><Compile Include="../EmoteTransport.cs" Link="EmoteTransport.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../EnemyNames.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../TabSettings.cs" Link="TabSettings.cs" /><Compile Include="../PingSignal.cs" Link="PingSignal.cs" /></ItemGroup>
-<ItemGroup><Compile Include="../MessageLayout.cs" Link="MessageLayout.cs" /></ItemGroup><ItemGroup><Compile Include="../RewardTargets.cs" Link="RewardTargets.cs" /></ItemGroup><ItemGroup><Compile Include="../TextCatalog.cs" Link="TextCatalog.cs"/></ItemGroup><ItemGroup><Compile Include="../CardGroupName.cs" /></ItemGroup></Project>
+<ItemGroup><Compile Include="../MessageLayout.cs" Link="MessageLayout.cs" /></ItemGroup><ItemGroup><Compile Include="../RewardTargets.cs" Link="RewardTargets.cs" /></ItemGroup><ItemGroup><Compile Include="../TextCatalog.cs" Link="TextCatalog.cs"/></ItemGroup><ItemGroup><Compile Include="../CardGroupName.cs" /></ItemGroup><ItemGroup><Compile Include="../CombatRewardTargets.cs" /></ItemGroup></Project>

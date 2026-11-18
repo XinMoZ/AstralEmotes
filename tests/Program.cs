@@ -91,6 +91,7 @@ Check(migrated.State.Selected == "102" && migrated.State.PingKey == "Alt", "lega
 Console.WriteLine("PASS: legacy settings migrate and new settings persist");
 
 RewardRegression.Run();
+EventRewardRegression.Run();
 LocalizationRegression.Run();
 Check(rebound.State.MessageDuration == 8.5, "persist decimal duration");
 var enemies = new (uint Id, string Name)[] { (6, "Slime"), (4, "Slime"), (5, "Cultist") };
