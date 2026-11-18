@@ -99,3 +99,12 @@ Check(EnemyNames.Display("Slime", 6, enemies) == "Slime2", "same-name numbering 
 Check(EnemyNames.Display("Cultist", 5, enemies) == "Cultist", "unique names omit numbering");
 Check(EnemyNames.Display("Slime", 6, enemies.Where(e => e.Id != 4)) == "Slime", "last living duplicate omits numbering");
 Console.WriteLine("PASS: enemy display numbers only distinguish matching living names");
+
+Check(CardGroupName.Format("Strike", "Strike", false, [0,0]) == "Strikex2", "all unupgraded");
+Check(CardGroupName.Format("Strike", "Strike+", false, [1,1]) == "Strike+x2", "all upgraded");
+Check(CardGroupName.Format("Strike", "Strike+", false, [0,1]) == "Strike(+)x2", "mixed upgraded");
+Check(CardGroupName.Format("Searing Blow", "Searing Blow+2", true, [2,2]) == "Searing Blow+2x2", "same multi upgrade");
+Check(CardGroupName.Format("Searing Blow", "Searing Blow+1", true, [0,1,4]) == "Searing Blow(+4)x3", "mixed multi upgrade maximum");
+Check(CardGroupName.Format("Searing Blow", "Searing Blow", true, [0,0]) == "Searing Blowx2", "all multi unupgraded");
+Check(CardGroupName.Format("Strike", "Strike+", false, [1]) == "Strike+", "single has no count");
+Console.WriteLine("PASS: card groups preserve uniform titles and summarize mixed upgrade levels");

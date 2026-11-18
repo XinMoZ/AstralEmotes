@@ -141,6 +141,14 @@ public static class PingTargets
     public static void SendMapEffect(PingSignal ping) => RunManager.Instance.FlavorSynchronizer.SendMapPing(MapCoord(ping.Target));
     public static string? Resolve(ulong sender, PingSignal ping) => Describe(sender, ping)?.Plain;
     private static TextPart Named(string text, Color? color = null) => new(text, color ?? PingText.Yellow);
+    private static PingText DescribeCardGroup(CardModel selected, IEnumerable<CardModel> pile, string template)
+    {
+        var matching = pile.Where(c => c.Id == selected.Id).ToArray();
+        string title = CardGroupName.Format(selected.TitleLocString.GetFormattedText(), selected.Title,
+            matching.Any(c => c.MaxUpgradeLevel > 1), matching.Select(c => c.CurrentUpgradeLevel));
+        // Change only displayed text. The hover callback still captures the selected card.
+        return LocalText.Message(template, ("name", CardMessagePreview.Name(selected) with { Text = title }));
+    }
     private static string PlayerName(Player player) => PlatformUtil.GetPlayerNameRaw(SessionContext.Service!.Platform, player.NetId);
     public static PingText? Describe(ulong sender, PingSignal ping)
     {
@@ -216,8 +224,7 @@ public static class PingTargets
             case PingKind.HandCardInstance:
                 var held = pcs?.Hand.Cards.FirstOrDefault(c => ping.Kind == PingKind.HandCardInstance ? HandKey(c) == ping.Model : ModelKey(c) == ping.Model);
                 if (held == null) return null;
-                int count = pcs!.Hand.Cards.Count(c => c.Id == held.Id);
-                return LocalText.Message(count > 1 ? "ping.HandMultiple" : "ping.Owned", ("name", CardMessagePreview.Name(held)), ("count", Named(count.ToString())));
+                return DescribeCardGroup(held, pcs!.Hand.Cards, "ping.Owned");
             case PingKind.DeckCard: model = player.Deck.Cards.FirstOrDefault(c => ModelKey(c) == ping.Model); template = "ping.DeckCard"; break;
             case PingKind.Potion: model = player.Potions.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
             case PingKind.Relic: model = player.Relics.FirstOrDefault(c => ModelKey(c) == ping.Model); break;
@@ -240,6 +247,18 @@ public static class PingTargets
                 model = RunManager.Instance.TreasureRoomRelicSynchronizer.CurrentRelics?.FirstOrDefault(r => ModelKey(r) == ping.Model); template = "ping.TreasureRelic"; break;
             case PingKind.ShopCard: case PingKind.ShopPotion: case PingKind.ShopRelic: case PingKind.ShopRemoval:
                 return MerchantOfferTargets.Find(sender, ping.Kind, ping.Model);
+        }
+        if (model is CardModel groupedCard)
+        {
+            IEnumerable<CardModel>? pile = ping.Kind switch
+            {
+                PingKind.DeckCard => player.Deck.Cards,
+                PingKind.DrawCard => pcs?.DrawPile.Cards,
+                PingKind.DiscardCard => pcs?.DiscardPile.Cards,
+                PingKind.ExhaustCard => pcs?.ExhaustPile.Cards,
+                _ => null
+            };
+            if (pile != null) return DescribeCardGroup(groupedCard, pile, template);
         }
         TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => Named(r.Title.GetFormattedText()), _ => null };
         return title == null ? null : LocalText.Message(template, ("name", title));
