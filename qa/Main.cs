@@ -17,14 +17,41 @@ public partial class Main : Node
   if (OS.GetCmdlineUserArgs() is [_, "--settings-test", var shared])
   {
    var context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(Control).Assembly)!;
+   var gameDir = System.IO.Path.GetDirectoryName(OS.GetCmdlineUserArgs()[0])!;
+   string data = System.IO.Path.Combine(gameDir, "data_sts2_windows_x86_64");
+   context.Resolving += (loader, name) =>
+   {
+    var path = System.IO.Path.Combine(data, name.Name + ".dll");
+    return System.IO.File.Exists(path) ? loader.LoadFromAssemblyPath(path) : null;
+   };
+   context.LoadFromAssemblyPath(System.IO.Path.Combine(data, "sts2.dll"));
+   context.LoadFromAssemblyPath(System.IO.Path.Combine(shared, "STS2-RitsuLib.Shared.dll"));
    var formAssembly = context.LoadFromAssemblyPath(System.IO.Path.Combine(shared, "STS2-RitsuLib.Settings.dll"));
    var builder = Activator.CreateInstance(formAssembly.GetType("STS2RitsuLib.Settings.ModSettingsPageBuilder", true)!, "AstralEmotes", null)!;
    typeof(RitsuSettings).GetMethod("Page",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[builder]);
-   if(builder.GetType().GetMethod("Build")!.Invoke(builder,null) == null) throw new Exception("RitsuLib settings page missing");
-   var hosted = overlay.CreateHostedSettings(); AddChild(hosted);
-   hosted.GetChildren().OfType<Button>().ElementAt(1).EmitSignal(BaseButton.SignalName.Pressed);
-   overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.F9 });
-   hosted.Hide();
+   var page = builder.GetType().GetMethod("Build")!.Invoke(builder,null)!;
+   static object Property(object owner,string key) => owner.GetType().GetProperty(key)!.GetValue(owner)!;
+   static IEnumerable<object> Items(object owner,string key) => ((System.Collections.IEnumerable)Property(owner,key)).Cast<object>();
+   var sections = Items(page,"Sections").ToArray();
+   if (!sections.Select(x => Property(x,"Id")).SequenceEqual(new[]{"general","categories","order"})) throw new Exception("native sections missing");
+   var entries = sections.SelectMany(x=>Items(x,"Entries")).ToDictionary(x=>(string)Property(x,"Id"));
+   void SetNative(string id,string type,object value)
+   {
+    var entry = entries[id];
+    if(entry.GetType().Name != type+"ModSettingsEntryDefinition") throw new Exception("wrong native control: "+id);
+    object binding = Property(entry,"Binding");
+    binding.GetType().GetMethod("Write")!.Invoke(binding,[value]);
+    binding.GetType().GetMethod("Save")!.Invoke(binding,null);
+    if(!Equals(binding.GetType().GetMethod("Read")!.Invoke(binding,null),value)) throw new Exception("native readback: "+id);
+   }
+   SetNative("chat_key","KeyBinding","F9");
+   SetNative("ping_key","KeyBinding","F8");
+   SetNative("message_duration","Slider",8.5d);
+   SetNative("enabled_102","Toggle",false);
+   SetNative("position_102","IntSlider",1);
+   var saved = new TabSettings(EmoteArt.AssetPath("catalog.json"),ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
+   if(saved.State.ChatKey!="F9" || saved.State.PingKey!="F8" || saved.State.MessageDuration!=8.5 ||
+      saved.State.Order[0]!="102" || !saved.State.Disabled.Contains("102")) throw new Exception("native settings not persisted");
    overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.F9 });
    if(!controls.GetChildren().OfType<LineEdit>().Single().Visible) throw new Exception("hosted chat binding failed");
    overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.Escape });
@@ -40,7 +67,7 @@ public partial class Main : Node
    if(grid.GetChildCount()!=1) throw new Exception("favorite filter");
    grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single().EmitSignal(BaseButton.SignalName.Pressed);
    if(picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0).GetChildCount()!=0) throw new Exception("unfavorite");
-   GD.Print("SETTINGS UI PASS: RitsuLib builder, hosted key capture, favorites toggle and filter");
+   GD.Print("SETTINGS UI PASS: RitsuLib builder, native sections, key bindings, sliders, toggles and persistent order, favorites toggle and filter");
    GetTree().Quit(); return;
   }
   if (OS.GetCmdlineUserArgs().Contains("--chat-test"))
@@ -64,7 +91,17 @@ public partial class Main : Node
    overlay._Input(new InputEventKey { Keycode = Key.KpEnter, Pressed = true });
    overlay._Input(new InputEventKey { Keycode = Key.Escape, Pressed = true });
    if (editor.Visible) throw new Exception("Escape did not close chat");
-   GD.Print("CHAT UI PASS");
+   var openChat = controls.GetNode<TextureButton>("OpenChat");
+   var pin = controls.GetChild<TextureButton>(2);
+   if(openChat.Size != pin.Size || openChat.Position.Y <= pin.Position.Y + pin.Size.Y || openChat.TextureNormal == null)
+    throw new Exception("chat toolbar layout");
+   var point = openChat.GetGlobalRect().GetCenter();
+   GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
+   foreach (bool pressed in new[]{true,false})
+    GetViewport().PushInput(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
+   if(!editor.Visible || !editor.HasFocus()) throw new Exception("chat button failed to focus editor");
+   await Capture("chat-button");
+   GD.Print("CHAT UI PASS: shortcut and toolbar button focus the same editor");
    GetTree().Quit();
    return;
   }

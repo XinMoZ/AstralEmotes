@@ -17,7 +17,7 @@ public partial class EmoteOverlay : CanvasLayer
     private ScrollContainer? dragScroll;
     private TabSettings tabs = null!;
     private Panel settings = null!;
-    private TextureButton pinButton = null!;
+    private TextureButton pinButton = null!, chatButton = null!;
     private PingOverlay pingOverlay = null!;
     public static EmoteOverlay? Instance { get; private set; }
     private Button? captureButton;
@@ -41,6 +41,7 @@ public partial class EmoteOverlay : CanvasLayer
     public override void _Ready()
     {
         Instance = this;
+        GetTree().NodeAdded += ObserveSettingsMenu;
         Layer = 30; ProcessMode = ProcessModeEnum.Always;
         root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = new Theme { DefaultFont = NativeFonts.Current } };
         AddChild(root);
@@ -54,6 +55,12 @@ public partial class EmoteOverlay : CanvasLayer
         settings = Menu(new(470, 660)); root.AddChild(settings);
         pinButton = IconButton("pin-button.svg", new(66, 66), LocalText.Get("ui.pin")); root.AddChild(pinButton);
         root.MoveChild(pinButton, 2);
+        chatButton = IconButton("chat-button.svg", new(66, 66), LocalText.Get("ui.open_chat"));
+        chatButton.Name = "OpenChat";
+        chatButton.FocusMode = Control.FocusModeEnum.None;
+        root.AddChild(chatButton);
+        root.MoveChild(chatButton, 3);
+        chatButton.Pressed += () => OpenChat();
         pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
         emojiButton.Pressed += () => { picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
@@ -128,6 +135,7 @@ public partial class EmoteOverlay : CanvasLayer
         foreach (var update in localize) update();
         emojiButton.TooltipText = LocalText.Get("ui.emoji");
         phraseButton.TooltipText = LocalText.Get("ui.phrases");
+        chatButton.TooltipText = LocalText.Get("ui.open_chat");
         pinButton.TooltipText = LocalText.Get("ui.pin");
         keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
         chatKeyButton.Text = BindingText(true);
@@ -234,34 +242,23 @@ public partial class EmoteOverlay : CanvasLayer
     }
     private Control? hostedSettings;
     private bool HostedSettingsVisible => GodotObject.IsInstanceValid(hostedSettings) && hostedSettings!.IsVisibleInTree();
-    internal Control CreateHostedSettings()
+    internal TabSettings Preferences => tabs;
+
+    private void ObserveSettingsMenu(Node node)
     {
-        var form = new VBoxContainer { CustomMinimumSize = new(460, 0) };
-        hostedSettings = form;
-        foreach (bool chatBinding in new[] { false, true })
-        {
-            var key = new Button { Text = BindingText(chatBinding) };
-            key.Pressed += () => BeginCapture(key, chatBinding);
-            form.AddChild(key);
-        }
-        var durationRow = new HBoxContainer();
-        form.AddChild(durationRow);
-        durationRow.AddChild(new Label { Text = LocalText.Get("ui.duration") });
-        var duration = new SpinBox { MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration };
-        duration.ValueChanged += value =>
-        {
-            tabs.State.MessageDuration = value;
-            tabs.Save();
-            settings.GetNode<SpinBox>("MessageDuration").SetValueNoSignal(value);
-            if (messages.Count > 0) expires = clock + value;
-        };
-        durationRow.AddChild(duration);
-        form.AddChild(new Label { Text = LocalText.Get("ui.categories") });
-        var categories = new ScrollContainer { CustomMinimumSize = new(440, 350) };
-        form.AddChild(categories);
-        PopulateCategories(categories);
-        return form;
+        if (node is Control control && node.GetType().FullName == "STS2RitsuLib.Settings.RitsuModSettingsSubmenu")
+            hostedSettings = control;
     }
+
+    internal void ApplyDuration(double value)
+    {
+        tabs.State.MessageDuration = Math.Clamp(value, .1, 3600);
+        settings.GetNode<SpinBox>("MessageDuration").SetValueNoSignal(tabs.State.MessageDuration);
+        if (messages.Count > 0) expires = clock + tabs.State.MessageDuration;
+    }
+
+    internal void RefreshCategories() { BuildTabs(); BuildGrid(); }
+
     private void BuildSettings() => PopulateCategories(settingsScroll);
     private void PopulateCategories(ScrollContainer container)
     {
@@ -323,6 +320,18 @@ public partial class EmoteOverlay : CanvasLayer
         captureButton = null;
     }
     public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
+    private bool OpenChat()
+    {
+        if (!GetWindow().HasFocus() || !root.Visible || SessionContext.Key == null || chat.Visible ||
+            picker.Visible || phrases.Visible || settings.Visible || HostedSettingsVisible || pingOverlay.Active ||
+            GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit) return false;
+        chat.Text = "";
+        chat.PlaceholderText = LocalText.Get("ui.chat");
+        chat.Show();
+        chat.GrabFocus();
+        pingOverlay.Hide();
+        return true;
+    }
     public override void _Input(InputEvent e)
     {
         if (GetWindow().HasFocus() && GodotObject.IsInstanceValid(captureButton) && captureButton!.IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false } key)
@@ -343,19 +352,11 @@ public partial class EmoteOverlay : CanvasLayer
             GetViewport().SetInputAsHandled();
             return;
         }
-        if (GetWindow().HasFocus() && root.Visible && SessionContext.Key != null && !chat.Visible &&
-            !picker.Visible && !phrases.Visible && !settings.Visible && !HostedSettingsVisible && !pingOverlay.Active &&
-            GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit) &&
-            e is InputEventKey { Pressed: true, Echo: false } enter && Enum.TryParse<Key>(tabs.State.ChatKey, out var bindingKey) &&
+        if (e is InputEventKey { Pressed: true, Echo: false } enter && Enum.TryParse<Key>(tabs.State.ChatKey, out var bindingKey) &&
             (enter.Keycode == bindingKey || (bindingKey == Key.Enter && enter.Keycode == Key.KpEnter)) &&
             (!enter.AltPressed || bindingKey == Key.Alt) && (!enter.CtrlPressed || bindingKey == Key.Ctrl) &&
-            (!enter.ShiftPressed || bindingKey == Key.Shift) && (!enter.MetaPressed || bindingKey == Key.Meta))
+            (!enter.ShiftPressed || bindingKey == Key.Shift) && (!enter.MetaPressed || bindingKey == Key.Meta) && OpenChat())
         {
-            chat.Text = "";
-            chat.PlaceholderText = LocalText.Get("ui.chat");
-            chat.Show();
-            chat.GrabFocus();
-            pingOverlay.Hide();
             GetViewport().SetInputAsHandled();
             return;
         }
@@ -394,7 +395,7 @@ public partial class EmoteOverlay : CanvasLayer
         var current = SessionContext.Key;
         if (!ReferenceEquals(current, lastRun)) { chat.Hide(); ClearMessages(); CloseMenus(); pingOverlay.Cancel(); lastRun = current; }
         root.Visible = current != null || settings.Visible;
-        emojiButton.Visible = phraseButton.Visible = pinButton.Visible = current != null && !settings.Visible;
+        emojiButton.Visible = phraseButton.Visible = pinButton.Visible = chatButton.Visible = current != null && !settings.Visible;
         pingOverlay.Visible = !HostedSettingsVisible && !chat.Visible && current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
         var viewport = GetViewport().GetVisibleRect().Size;
         float scale = Mathf.Min(viewport.X / 1920, viewport.Y / 1080);
@@ -411,6 +412,7 @@ public partial class EmoteOverlay : CanvasLayer
         phraseButton.Position = new(size.X - 76, top + 94);
         pinButton.Position = new(size.X - 76, top + 168);
         chat.Position = new(size.X - chat.Size.X - 100, size.Y - 288);
+        chatButton.Position = pinButton.Position + new Vector2(0, 74);
         pingOverlay.Size = size;
         picker.Position = new(size.X - picker.Size.X, 0);
         phrases.Position = new(size.X - phrases.Size.X, 0);
@@ -507,5 +509,5 @@ public partial class EmoteOverlay : CanvasLayer
     private void RemoveOldest() { var row = messages[0]; if (motions.Remove(row, out var tween)) tween.Kill(); messages.RemoveAt(0); row.Hide(); row.QueueFree(); }
     private void ClearMessages() { while (messages.Count > 0) RemoveOldest(); }
     private float MessageBottom => layoutSize.Y - 300;
-    public override void _ExitTree() { Instance = null; transport.Dispose(); }
+    public override void _ExitTree() { GetTree().NodeAdded -= ObserveSettingsMenu; Instance = null; transport.Dispose(); }
 }
