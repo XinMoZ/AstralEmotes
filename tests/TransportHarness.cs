@@ -23,7 +23,7 @@ namespace MegaCrit.Sts2.Core.Runs
 {
     public sealed class Player { public ulong NetId { get; init; } }
     public sealed class RunState { public List<Player> Players { get; } = [new() { NetId = 1 }, new() { NetId = 2 }]; }
-    public sealed class NetService
+    public class NetService
     {
         public ulong NetId { get; init; }
         public bool IsConnected => true;
@@ -130,6 +130,25 @@ namespace TransportTests
     {
         public static void Run()
         {
+            Steamworks.SteamNetworkingMessages.Queues.Clear();
+            using (var left = new Endpoint(2))
+            using (var right = new Endpoint(3))
+            {
+                left.Run.State.Players.Add(new() { NetId = 3 });
+                right.Run.State.Players.Add(new() { NetId = 3 });
+                left.Tick(0); right.Tick(0); left.Tick(.1);
+                left.Send(3); right.Tick(.2);
+                if (!right.Seen.SequenceEqual(new[]{(2UL, 3)})) throw new Exception("Steam clients need no modded host");
+                var chats = new List<(ulong,string)>();
+                left.Transport.Chat += (id,text) => chats.Add((id,text));
+                right.Tick(.8);
+                if (!right.Transport.PublishChat("回应")) throw new Exception("reply unavailable");
+                left.Tick(.81);
+                if (!chats.SequenceEqual(new[]{(3UL,"回应")})) throw new Exception("Steam client reply lost");
+                var signal = new PingSignal(PingKind.EnemyFocus, 77, 123, 456);
+                left.Tick(1.4); left.Send(signal); right.Tick(1.41);
+                if (!right.Pings.SequenceEqual(new[]{(2UL, signal)})) throw new Exception("Steam client ping lost");
+            }
             Steamworks.SteamNetworkingMessages.Queues.Clear();
             using var a = new Endpoint(1); using var b = new Endpoint(2);
             a.Tick(0); b.Tick(0); a.Tick(.01); b.Tick(.01);

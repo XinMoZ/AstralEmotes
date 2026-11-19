@@ -109,3 +109,4 @@ Check(CardGroupName.Format("Searing Blow", "Searing Blow+1", true, [0,1,4]) == "
 Check(CardGroupName.Format("Searing Blow", "Searing Blow", true, [0,0]) == "Searing Blowx2", "all multi unupgraded");
 Check(CardGroupName.Format("Strike", "Strike+", false, [1]) == "Strike+", "single has no count");
 Console.WriteLine("PASS: card groups preserve uniform titles and summarize mixed upgrade levels");
+LanRegression.Run();
