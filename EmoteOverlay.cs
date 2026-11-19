@@ -25,6 +25,7 @@ public partial class EmoteOverlay : CanvasLayer
     private Button chatKeyButton = null!;
     private Button keyButton = null!;
     private TextureButton emojiButton = null!, phraseButton = null!;
+    private Label peerNames = null!;
     private Label status = null!;
     private ulong[] tooltipPeers = [];
     private double nextPeerNames;
@@ -64,6 +65,20 @@ public partial class EmoteOverlay : CanvasLayer
         picker.AddChild(scroll);
         tabsScroll = new ScrollContainer { Position = new(12, 16), Size = new(78, 334), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.ShowAlways };
         picker.AddChild(tabsScroll);
+        // Draw in the picker itself so the roster remains above the emote grid.
+        peerNames = LabelAt("", new(100, 32), new(360, 0), 16);
+        peerNames.Name = "ConnectedPeerNames";
+        peerNames.ZIndex = 1;
+        var rosterBox = Box(new("282828"), 6, 1);
+        rosterBox.BorderColor = new("858585");
+        rosterBox.ContentMarginLeft = rosterBox.ContentMarginRight = 10;
+        rosterBox.ContentMarginTop = rosterBox.ContentMarginBottom = 6;
+        peerNames.AddThemeStyleboxOverride("normal", rosterBox);
+        peerNames.Hide();
+        picker.AddChild(peerNames);
+        status.MouseEntered += peerNames.Show;
+        status.MouseExited += peerNames.Hide;
+        picker.VisibilityChanged += peerNames.Hide;
         settings.AddChild(LocalizedLabel("ui.settings", new(16, 10), new(340, 32), 22));
         var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
         keyButton = new Button { Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey)), Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
@@ -291,7 +306,7 @@ public partial class EmoteOverlay : CanvasLayer
     private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); StopDragging(); CancelCapture(); }
     public override void _Notification(int what)
     {
-        if (what == NotificationApplicationFocusOut) { chat?.Hide(); StopDragging(); moved = false; }
+        if (what == NotificationApplicationFocusOut) { chat?.Hide(); peerNames?.Hide(); StopDragging(); moved = false; }
     }
     private string BindingText(bool chatBinding) => LocalText.Format(chatBinding ? "ui.chat_key" : "ui.key",
         ("key", chatBinding ? tabs.State.ChatKey : tabs.State.PingKey));
@@ -404,13 +419,14 @@ public partial class EmoteOverlay : CanvasLayer
         transport.Tick(clock);
         var connected = transport.ConnectedPeers;
         status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", connected.Length.ToString()));
-        if (!connected.SequenceEqual(tooltipPeers) || clock >= nextPeerNames)
+        if (peerNames.Visible && (!connected.SequenceEqual(tooltipPeers) || clock >= nextPeerNames || peerNames.Text.Length == 0))
         {
             tooltipPeers = connected; nextPeerNames = clock + 1;
             var service = SessionContext.Service;
-            status.TooltipText = connected.Length == 0 || service == null ? LocalText.Get("ui.connected_none")
+            peerNames.Text = connected.Length == 0 || service == null ? LocalText.Get("ui.connected_none")
                 : LocalText.Get("ui.connected_names") + "\n" + string.Join("\n", connected.Select(id => PlatformUtil.GetPlayerNameRaw(service.Platform, id).Replace('\r', ' ').Replace('\n', ' ')));
         }
+        if (peerNames.Visible) peerNames.Size = new Vector2(360, peerNames.GetCombinedMinimumSize().Y);
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();

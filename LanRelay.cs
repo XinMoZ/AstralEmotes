@@ -111,7 +111,7 @@ internal sealed class LanRelay
             info = info.GetType().GetField("versionInfo")?.GetValue(info) ?? info;
             hosts.Remove(client);
             if (info.GetType().GetField("otherMods")?.GetValue(info) is IEnumerable<string> mods &&
-                mods.Any(id => id is "AstralEmotes-0.7.0" or "AstralEmotes-0.7.1")) hosts.GetOrCreateValue(client);
+                mods.Any(id => id is "AstralEmotes-0.7.0" or "AstralEmotes-0.7.1" or "AstralEmotes-0.7.2")) hosts.GetOrCreateValue(client);
         }
     }
 

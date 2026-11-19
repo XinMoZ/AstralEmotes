@@ -35,7 +35,7 @@ namespace AstralEmotes
 }
 namespace MegaCrit.Sts2.Core.Platform
 {
- public static class PlatformUtil { public static string GetPlayerNameRaw(int platform,ulong id) => "测试玩家 / Player"; }
+ public static class PlatformUtil { public static string GetPlayerNameRaw(int platform,ulong id) => $"测试玩家 {id} / Player"; }
 }
 namespace MegaCrit.Sts2.Core.Runs
 {
