@@ -1,7 +1,7 @@
 {
   "zh": {
     "ui.duration": "消息消失计时（秒）",
-    "ui.open_chat": "打开聊天",
+    "ui.open_chat": "打开或关闭聊天",
     "ui.chat": "输入消息，Enter 发送，Esc 关闭",
     "ui.emoji": "表情",
     "ui.phrases": "定型文",
@@ -133,7 +133,7 @@
   },
   "en": {
     "ui.duration": "Message duration (seconds)",
-    "ui.open_chat": "Open chat",
+    "ui.open_chat": "Open or close chat",
     "ui.chat": "Enter to send, Esc to cancel",
     "ui.emoji": "Emotes",
     "ui.phrases": "Quick chat",

@@ -96,12 +96,25 @@ public partial class Main : Node
    if(openChat.Size != pin.Size || openChat.Position.Y <= pin.Position.Y + pin.Size.Y || openChat.TextureNormal == null)
     throw new Exception("chat toolbar layout");
    var point = openChat.GetGlobalRect().GetCenter();
-   GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
-   foreach (bool pressed in new[]{true,false})
-    GetViewport().PushInput(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
+   void ClickChatButton()
+   {
+    GetViewport().PushInput(new InputEventMouseMotion { Position = point, GlobalPosition = point }, true);
+    foreach (bool pressed in new[]{true,false})
+     GetViewport().PushInput(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = pressed }, true);
+   }
+   ClickChatButton();
    if(!editor.Visible || !editor.HasFocus()) throw new Exception("chat button failed to focus editor");
    await Capture("chat-button");
-   GD.Print("CHAT UI PASS: shortcut and toolbar button focus the same editor");
+   editor.Text = "draft";
+   var rows = (List<Control>)typeof(EmoteOverlay).GetField("messages", BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(overlay)!;
+   var count = rows.Count;
+   ClickChatButton(); await Frames(2);
+   if(editor.Visible || editor.HasFocus() || rows.Count != count) throw new Exception("click must close without sending draft");
+   overlay._Input(new InputEventKey { Keycode = Key.Enter, Pressed = true });
+   if(!editor.HasFocus()) throw new Exception("shortcut failed to reopen");
+   ClickChatButton(); await Frames(2);
+   if(editor.Visible) throw new Exception("button failed to close keyboard-opened chat");
+   GD.Print("CHAT UI PASS: mouse toggle, keyboard-opened chat and unsent draft");
    GetTree().Quit();
    return;
   }

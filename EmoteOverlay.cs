@@ -60,7 +60,11 @@ public partial class EmoteOverlay : CanvasLayer
         chatButton.FocusMode = Control.FocusModeEnum.None;
         root.AddChild(chatButton);
         root.MoveChild(chatButton, 3);
-        chatButton.Pressed += () => OpenChat();
+        chatButton.Pressed += () =>
+        {
+            if (chat.Visible) chat.Hide();
+            else OpenChat();
+        };
         pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
         emojiButton.Pressed += () => { picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
