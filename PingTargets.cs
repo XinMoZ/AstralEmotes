@@ -260,7 +260,7 @@ public static class PingTargets
             };
             if (pile != null) return DescribeCardGroup(groupedCard, pile, template);
         }
-        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => Named(p.Title.GetFormattedText()), RelicModel r => RelicMessagePreview.Name(r), _ => null };
+        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => PotionMessagePreview.Name(p), RelicModel r => RelicMessagePreview.Name(r), _ => null };
         return title == null ? null : LocalText.Message(template, ("name", title));
     }
 }

@@ -3,7 +3,7 @@
   "name": "AstralEmotes",
   "author": "xinmo",
   "description": "可选安装的联机表情、定型文与上下文标记。",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "has_pck": false,
   "has_dll": true,
   "affects_gameplay": false,
