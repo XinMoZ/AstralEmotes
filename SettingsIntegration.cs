@@ -9,6 +9,7 @@ public static class SettingsIntegration
 {
     private static void Postfix(NSettingsScreen __instance)
     {
+        if (RitsuSettings.TryRegister()) return;
         var list = __instance.GetNodeOrNull<VBoxContainer>("%GeneralSettings/VBoxContainer");
         if (list == null || list.HasNode("AstralEmotesSettings")) return;
         // Clone an unmounted vanilla scene: no feedback-page handlers or other mod entries are copied.
@@ -28,7 +29,17 @@ public static class SettingsIntegration
             };
             button.Connect("Released", Callable.From<Control>(_ => EmoteOverlay.Instance?.OpenSettings()));
             list.AddChild(row);
-            if (list.GetNodeOrNull<Control>("SendFeedback") is { } feedback) list.MoveChild(row, feedback.GetIndex());
+            if (list.GetNodeOrNull<Control>("SendFeedback") is { } feedback)
+            {
+                list.MoveChild(row, feedback.GetIndex());
+                if (source.GetParent().GetNodeOrNull<Control>("SendFeedbackDivider") is { } divider)
+                {
+                    var line = divider.Duplicate(14);
+                    line.Name = "AstralEmotesDivider";
+                    list.AddChild(line);
+                    list.MoveChild(line, feedback.GetIndex());
+                }
+            }
         }
         finally { template.Free(); }
     }

@@ -80,7 +80,13 @@ Check(rebound.State.PingKey == "F8", "persist key");
 Check(reopened.State.Selected == other && reopened.State.Order[0] == other && !reopened.Enabled.Contains("101"), "persist selection order disabled");
 foreach (var tab in reopened.State.Order.ToArray()) reopened.Enable(tab, false);
 Check(!new TabSettings(catalog, settingsFile).Enabled.Any(), "all disabled persists");
-reopened.Enable("101", true); Check(reopened.State.Selected == "101", "reenable recovers selection");
+reopened.Enable("101", true); reopened.Select("101");
+reopened.ToggleFavorite(reopened.Groups["101"][0]);
+reopened.Select(TabSettings.Starred);
+reopened.State.ChatKey = "F9"; reopened.Save();
+var favorites = new TabSettings(catalog, settingsFile);
+Check(favorites.State.ChatKey == "F9" && favorites.State.Selected == TabSettings.Starred &&
+    favorites.Items(TabSettings.Starred).Single() == favorites.Groups["101"][0], "favorites, selected tab and chat key persist");
 System.IO.File.Delete(settingsFile);
 Console.WriteLine("PASS: tab default, selection, order, enabled state, all-off and re-enable persist");
 string migrationRoot = Path.GetFullPath("tests/obj/migration");

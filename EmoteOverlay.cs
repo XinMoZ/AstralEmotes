@@ -20,7 +20,9 @@ public partial class EmoteOverlay : CanvasLayer
     private TextureButton pinButton = null!;
     private PingOverlay pingOverlay = null!;
     public static EmoteOverlay? Instance { get; private set; }
-    private bool captureKey;
+    private Button? captureButton;
+    private bool bindingChat;
+    private Button chatKeyButton = null!;
     private Button keyButton = null!;
     private TextureButton emojiButton = null!, phraseButton = null!;
     private Label status = null!;
@@ -53,7 +55,7 @@ public partial class EmoteOverlay : CanvasLayer
         root.MoveChild(pinButton, 2);
         pingOverlay = new PingOverlay(transport, tabs); root.AddChild(pingOverlay);
         pinButton.Pressed += () => { CloseMenus(); pingOverlay.Toggle(); };
-        emojiButton.Pressed += () => { if (!tabs.Enabled.Any()) return; picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
+        emojiButton.Pressed += () => { picker.Visible = !picker.Visible; phrases.Hide(); settings.Hide(); };
         phraseButton.Pressed += () => { phrases.Visible = !phrases.Visible; picker.Hide(); settings.Hide(); };
         status = LabelAt("", new(100, 6), new(512, 24), 14);
         status.MouseFilter = Control.MouseFilterEnum.Pass;
@@ -65,12 +67,15 @@ public partial class EmoteOverlay : CanvasLayer
         settings.AddChild(LocalizedLabel("ui.settings", new(16, 10), new(340, 32), 22));
         var close = new Button { Text = "×", Position = new(412, 8), Size = new(40, 36) }; settings.AddChild(close); close.Pressed += CloseMenus;
         keyButton = new Button { Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey)), Position = new(16, 52), Size = new(280, 42) }; settings.AddChild(keyButton);
-        keyButton.Pressed += () => { captureKey = true; keyButton.Text = LocalText.Get("ui.capture"); };
-        settings.AddChild(LocalizedLabel("ui.duration", new(16, 104), new(238, 32), 18));
-        var duration = new SpinBox { Name = "MessageDuration", MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration, Position = new(260, 100), Size = new(180, 40) }; settings.AddChild(duration);
+        keyButton.Pressed += () => BeginCapture(keyButton, false);
+        chatKeyButton = new Button { Text = BindingText(true), Position = new(16, 100), Size = new(280, 42) };
+        settings.AddChild(chatKeyButton);
+        chatKeyButton.Pressed += () => BeginCapture(chatKeyButton, true);
+        settings.AddChild(LocalizedLabel("ui.duration", new(16, 152), new(238, 32), 18));
+        var duration = new SpinBox { Name = "MessageDuration", MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration, Position = new(260, 148), Size = new(180, 40) }; settings.AddChild(duration);
         duration.ValueChanged += value => { tabs.State.MessageDuration = value; tabs.Save(); if (messages.Count > 0) expires = clock + value; };
-        settings.AddChild(LocalizedLabel("ui.categories", new(16, 150), new(438, 30), 18));
-        settingsScroll = new ScrollContainer { Position = new(16, 184), Size = new(438, 454), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        settings.AddChild(LocalizedLabel("ui.categories", new(16, 198), new(438, 30), 18));
+        settingsScroll = new ScrollContainer { Position = new(16, 232), Size = new(438, 406), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
@@ -110,6 +115,7 @@ public partial class EmoteOverlay : CanvasLayer
         phraseButton.TooltipText = LocalText.Get("ui.phrases");
         pinButton.TooltipText = LocalText.Get("ui.pin");
         keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
+        chatKeyButton.Text = BindingText(true);
         ClearMessages(); CloseMenus(); pingOverlay.Cancel();
         BuildGrid(); BuildTabs(); BuildPhrases(); BuildSettings();
     }
@@ -156,11 +162,24 @@ public partial class EmoteOverlay : CanvasLayer
         var grid = new GridContainer { Columns = 4 };
         grid.AddThemeConstantOverride("h_separation", 4); grid.AddThemeConstantOverride("v_separation", 8);
         scroll.AddChild(grid);
-        if (!tabs.Groups.TryGetValue(tabs.State.Selected, out var ids)) return;
+        var ids = tabs.Items(tabs.State.Selected);
         foreach (int selected in ids)
         {
             var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.emote_id", ("id", (selected + 1).ToString())) };
             cell.AddChild(new EmoteArt { EmoteId = selected, Position = new(10, 0), Size = new(100, 100), ClipArea = scroll });
+            var star = new Button { Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆", Flat = true,
+                Position = new(90, 70), Size = new(30, 30), TooltipText = LocalText.Get("category.favorites"),
+                MouseFilter = Control.MouseFilterEnum.Stop };
+            star.AddThemeColorOverride("font_color", new Color("ffd66b"));
+            cell.AddChild(star);
+            star.Pressed += () =>
+            {
+                if (moved) return;
+                tabs.ToggleFavorite(selected);
+                star.Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆";
+                if (tabs.State.Selected == TabSettings.Starred) BuildGrid();
+                BuildTabs();
+            };
             grid.AddChild(cell);
             cell.GuiInput += e =>
             {
@@ -173,12 +192,19 @@ public partial class EmoteOverlay : CanvasLayer
     {
         int offset = tabsScroll.ScrollVertical; ClearChildren(tabsScroll);
         var list = new VBoxContainer(); list.AddThemeConstantOverride("separation", 8); tabsScroll.AddChild(list);
-        foreach (string id in tabs.Enabled)
+        foreach (string id in tabs.VisibleTabs)
         {
-            var cell = new Panel { CustomMinimumSize = new(64, 82), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.category_tip", ("name", tabs.Name(id)), ("count", tabs.Groups[id].Count.ToString())) };
+            var cell = new Panel { CustomMinimumSize = new(64, 82), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.category_tip", ("name", tabs.Name(id)), ("count", tabs.Items(id).Count().ToString())) };
             var box = Box(new("222222"), 10, 3); box.BorderColor = new(id == tabs.State.Selected ? "eeeeee" : "898989");
             cell.AddThemeStyleboxOverride("panel", box);
-            cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(3, 1), Size = new(58, 54), ClipArea = tabsScroll });
+            if (id == TabSettings.Starred)
+            {
+                var star = LabelAt("★", new(3, 1), new(58, 54), 36);
+                star.HorizontalAlignment = HorizontalAlignment.Center;
+                star.AddThemeColorOverride("font_color", new Color("ffd66b"));
+                cell.AddChild(star);
+            }
+            else cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(3, 1), Size = new(58, 54), ClipArea = tabsScroll });
             var number = LabelAt(tabs.Name(id), new(3, 55), new(58, 25), 12); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);
             list.AddChild(cell);
             cell.GuiInput += e =>
@@ -191,26 +217,57 @@ public partial class EmoteOverlay : CanvasLayer
         }
         Callable.From(() => tabsScroll.ScrollVertical = offset).CallDeferred();
     }
-    private void BuildSettings()
+    private Control? hostedSettings;
+    private bool HostedSettingsVisible => GodotObject.IsInstanceValid(hostedSettings) && hostedSettings!.IsVisibleInTree();
+    internal Control CreateHostedSettings()
     {
-        int offset = settingsScroll.ScrollVertical; ClearChildren(settingsScroll);
-        var list = new VBoxContainer(); settingsScroll.AddChild(list);
+        var form = new VBoxContainer { CustomMinimumSize = new(460, 0) };
+        hostedSettings = form;
+        foreach (bool chatBinding in new[] { false, true })
+        {
+            var key = new Button { Text = BindingText(chatBinding) };
+            key.Pressed += () => BeginCapture(key, chatBinding);
+            form.AddChild(key);
+        }
+        var durationRow = new HBoxContainer();
+        form.AddChild(durationRow);
+        durationRow.AddChild(new Label { Text = LocalText.Get("ui.duration") });
+        var duration = new SpinBox { MinValue = .1, MaxValue = 3600, Step = .1, Value = tabs.State.MessageDuration };
+        duration.ValueChanged += value =>
+        {
+            tabs.State.MessageDuration = value;
+            tabs.Save();
+            settings.GetNode<SpinBox>("MessageDuration").SetValueNoSignal(value);
+            if (messages.Count > 0) expires = clock + value;
+        };
+        durationRow.AddChild(duration);
+        form.AddChild(new Label { Text = LocalText.Get("ui.categories") });
+        var categories = new ScrollContainer { CustomMinimumSize = new(440, 350) };
+        form.AddChild(categories);
+        PopulateCategories(categories);
+        return form;
+    }
+    private void BuildSettings() => PopulateCategories(settingsScroll);
+    private void PopulateCategories(ScrollContainer container)
+    {
+        int offset = container.ScrollVertical; ClearChildren(container);
+        var list = new VBoxContainer(); container.AddChild(list);
         foreach (string id in tabs.State.Order)
         {
             var row = new HBoxContainer { CustomMinimumSize = new(410, 54) }; list.AddChild(row);
             var enabled = new CheckBox { Text = tabs.Name(id), TooltipText = tabs.Name(id), ButtonPressed = !tabs.State.Disabled.Contains(id), CustomMinimumSize = new(116, 50) };
             enabled.AddThemeFontSizeOverride("font_size", 14); enabled.ClipText = true; row.AddChild(enabled);
-            row.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], CustomMinimumSize = new(52, 50), ClipArea = settingsScroll });
-            var count = LabelAt(LocalText.Format("ui.count", ("count", tabs.Groups[id].Count.ToString())), Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
+            row.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], CustomMinimumSize = new(52, 50), ClipArea = container });
+            var count = LabelAt(LocalText.Format("ui.count", ("count", tabs.Items(id).Count().ToString())), Vector2.Zero, new(70, 40), 16); count.CustomMinimumSize = new(70, 40); row.AddChild(count);
             foreach (int direction in new[] { -1, 1 })
             {
                 var arrow = new Button { Text = direction == -1 ? "↑" : "↓", CustomMinimumSize = new(54, 48), Disabled = direction == -1 ? id == tabs.State.Order[0] : id == tabs.State.Order[^1] };
                 row.AddChild(arrow);
-                arrow.Pressed += () => { tabs.Move(id, direction); BuildTabs(); BuildSettings(); };
+                arrow.Pressed += () => { tabs.Move(id, direction); BuildTabs(); PopulateCategories(container); };
             }
-            enabled.Toggled += value => { tabs.Enable(id, value); BuildTabs(); BuildGrid(); if (!tabs.Enabled.Any()) picker.Hide(); };
+            enabled.Toggled += value => { tabs.Enable(id, value); BuildTabs(); BuildGrid(); };
         }
-        Callable.From(() => settingsScroll.ScrollVertical = offset).CallDeferred();
+        Callable.From(() => container.ScrollVertical = offset).CallDeferred();
     }
     private static StyleBoxFlat Box(Color color, int radius, int border = 0) => new()
     {
@@ -231,18 +288,38 @@ public partial class EmoteOverlay : CanvasLayer
         label.AddThemeFontSizeOverride("font_size", fontSize); return label;
     }
     private void StopDragging() { dragging = false; dragScroll = null; }
-    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); StopDragging(); captureKey = false; }
+    private void CloseMenus() { picker.Hide(); phrases.Hide(); settings.Hide(); StopDragging(); CancelCapture(); }
     public override void _Notification(int what)
     {
         if (what == NotificationApplicationFocusOut) { chat?.Hide(); StopDragging(); moved = false; }
     }
+    private string BindingText(bool chatBinding) => LocalText.Format(chatBinding ? "ui.chat_key" : "ui.key",
+        ("key", chatBinding ? tabs.State.ChatKey : tabs.State.PingKey));
+    private void BeginCapture(Button button, bool chatBinding)
+    {
+        CancelCapture();
+        captureButton = button;
+        bindingChat = chatBinding;
+        button.Text = LocalText.Get("ui.capture");
+    }
+    private void CancelCapture()
+    {
+        if (GodotObject.IsInstanceValid(captureButton)) captureButton!.Text = BindingText(bindingChat);
+        captureButton = null;
+    }
     public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
     public override void _Input(InputEvent e)
     {
-        if (GetWindow().HasFocus() && captureKey && e is InputEventKey { Pressed: true, Echo: false } key)
+        if (GetWindow().HasFocus() && GodotObject.IsInstanceValid(captureButton) && captureButton!.IsVisibleInTree() && e is InputEventKey { Pressed: true, Echo: false } key)
         {
-            if (key.Keycode != Key.Escape) { tabs.State.PingKey = key.Keycode.ToString(); tabs.Save(); }
-            captureKey = false; keyButton.Text = LocalText.Format("ui.key", ("key", tabs.State.PingKey));
+            var binding = key.Keycode.ToString();
+            if (key.Keycode != Key.Escape && binding != (bindingChat ? tabs.State.PingKey : tabs.State.ChatKey))
+            {
+                if (bindingChat) tabs.State.ChatKey = binding;
+                else tabs.State.PingKey = binding;
+                tabs.Save();
+            }
+            CancelCapture(); keyButton.Text = BindingText(false); chatKeyButton.Text = BindingText(true);
             GetViewport().SetInputAsHandled(); return;
         }
         if (chat.Visible && e is InputEventKey { Pressed: true, Keycode: Key.Escape })
@@ -252,9 +329,12 @@ public partial class EmoteOverlay : CanvasLayer
             return;
         }
         if (GetWindow().HasFocus() && root.Visible && SessionContext.Key != null && !chat.Visible &&
-            !picker.Visible && !phrases.Visible && !settings.Visible && !pingOverlay.Active &&
+            !picker.Visible && !phrases.Visible && !settings.Visible && !HostedSettingsVisible && !pingOverlay.Active &&
             GetViewport().GuiGetFocusOwner() is not (LineEdit or TextEdit) &&
-            e is InputEventKey { Keycode: Key.Enter or Key.KpEnter, Pressed: true, Echo: false } enter && !enter.IsCommandOrControlPressed() && !enter.AltPressed && !enter.ShiftPressed && !enter.MetaPressed)
+            e is InputEventKey { Pressed: true, Echo: false } enter && Enum.TryParse<Key>(tabs.State.ChatKey, out var bindingKey) &&
+            (enter.Keycode == bindingKey || (bindingKey == Key.Enter && enter.Keycode == Key.KpEnter)) &&
+            (!enter.AltPressed || bindingKey == Key.Alt) && (!enter.CtrlPressed || bindingKey == Key.Ctrl) &&
+            (!enter.ShiftPressed || bindingKey == Key.Shift) && (!enter.MetaPressed || bindingKey == Key.Meta))
         {
             chat.Text = "";
             chat.PlaceholderText = LocalText.Get("ui.chat");
@@ -270,7 +350,7 @@ public partial class EmoteOverlay : CanvasLayer
         {
             if (mouse.Pressed)
             {
-                moved = false; dragStart = root.GetGlobalMousePosition();
+                moved = false; dragStart = mouse.Position;
                 // Scrollbars own their complete press/motion/release sequence. Content dragging
                 // must not consume a scrollbar release, or the native grabber stays attached.
                 dragScroll = new[] { scroll, tabsScroll, settingsScroll }.FirstOrDefault(x => x.IsVisibleInTree() && x.GetGlobalRect().HasPoint(dragStart)
@@ -286,7 +366,7 @@ public partial class EmoteOverlay : CanvasLayer
         if (e is InputEventMouseMotion motion && dragging)
         {
             if ((motion.ButtonMask & MouseButtonMask.Left) == 0) { StopDragging(); return; }
-            float dy = (root.GetGlobalMousePosition().Y - dragStart.Y) / root.Scale.Y;
+            float dy = (motion.Position.Y - dragStart.Y) / root.Scale.Y;
             if (Mathf.Abs(dy) > 6) moved = true;
             if (moved && dragScroll != null) { dragScroll.ScrollVertical = scrollStart - (int)dy; GetViewport().SetInputAsHandled(); }
         }
@@ -300,7 +380,7 @@ public partial class EmoteOverlay : CanvasLayer
         if (!ReferenceEquals(current, lastRun)) { chat.Hide(); ClearMessages(); CloseMenus(); pingOverlay.Cancel(); lastRun = current; }
         root.Visible = current != null || settings.Visible;
         emojiButton.Visible = phraseButton.Visible = pinButton.Visible = current != null && !settings.Visible;
-        pingOverlay.Visible = !chat.Visible && current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
+        pingOverlay.Visible = !HostedSettingsVisible && !chat.Visible && current != null && !settings.Visible && !picker.Visible && !phrases.Visible;
         var viewport = GetViewport().GetVisibleRect().Size;
         float scale = Mathf.Min(viewport.X / 1920, viewport.Y / 1080);
         root.Scale = Vector2.One * scale;

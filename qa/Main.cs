@@ -14,6 +14,35 @@ public partial class Main : Node
   var overlay = new EmoteOverlay(); AddChild(overlay);
   await Frames(6);
   var controls = overlay.GetChild<Control>(0);
+  if (OS.GetCmdlineUserArgs() is [_, "--settings-test", var shared])
+  {
+   var context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(Control).Assembly)!;
+   var formAssembly = context.LoadFromAssemblyPath(System.IO.Path.Combine(shared, "STS2-RitsuLib.Settings.dll"));
+   var builder = Activator.CreateInstance(formAssembly.GetType("STS2RitsuLib.Settings.ModSettingsPageBuilder", true)!, "AstralEmotes", null)!;
+   typeof(RitsuSettings).GetMethod("Page",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,[builder]);
+   if(builder.GetType().GetMethod("Build")!.Invoke(builder,null) == null) throw new Exception("RitsuLib settings page missing");
+   var hosted = overlay.CreateHostedSettings(); AddChild(hosted);
+   hosted.GetChildren().OfType<Button>().ElementAt(1).EmitSignal(BaseButton.SignalName.Pressed);
+   overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.F9 });
+   hosted.Hide();
+   overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.F9 });
+   if(!controls.GetChildren().OfType<LineEdit>().Single().Visible) throw new Exception("hosted chat binding failed");
+   overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.Escape });
+   controls.GetChild<TextureButton>(0).EmitSignal(BaseButton.SignalName.Pressed);
+   var picker = controls.GetChildren().OfType<Panel>().First();
+   var grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
+   var star = grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single();
+   star.EmitSignal(BaseButton.SignalName.Pressed);
+   if (!picker.Visible || star.Text != "★") throw new Exception("favorite click");
+   var tab = picker.GetChildren().OfType<ScrollContainer>().Last().GetChild<VBoxContainer>(0).GetChild<Panel>(0);
+   tab.EmitSignal(Control.SignalName.GuiInput,new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=false});
+   grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
+   if(grid.GetChildCount()!=1) throw new Exception("favorite filter");
+   grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single().EmitSignal(BaseButton.SignalName.Pressed);
+   if(picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0).GetChildCount()!=0) throw new Exception("unfavorite");
+   GD.Print("SETTINGS UI PASS: RitsuLib builder, hosted key capture, favorites toggle and filter");
+   GetTree().Quit(); return;
+  }
   if (OS.GetCmdlineUserArgs().Contains("--chat-test"))
   {
    overlay._Input(new InputEventKey { Keycode = Key.Enter, Pressed = true });
@@ -63,7 +92,7 @@ public partial class Main : Node
   peerTransport.ConnectedPeers=[2,3]; await Frames(2);
   GD.Print("PEER TOOLTIP QA PASS: hover enabled, connected names and immediate roster refresh");
   var tabScroll = panels[0].GetChildren().OfType<ScrollContainer>().Last();
-  var tabPanel = tabScroll.GetChild<VBoxContainer>(0).GetChild<Panel>(0);
+  var tabPanel = tabScroll.GetChild<VBoxContainer>(0).GetChild<Panel>(1);
   var tabArt = tabPanel.GetChildren().OfType<EmoteArt>().Single();
   var tabName = tabPanel.GetChildren().OfType<Label>().Single();
   if(tabPanel.Size != new Vector2(64,82) || tabArt.Size != new Vector2(58,54) || tabName.Position.Y < tabArt.Position.Y + tabArt.Size.Y || tabName.GetThemeFontSize("font_size") != 12) throw new Exception("compact tab layout regressed");
@@ -114,7 +143,8 @@ public partial class Main : Node
   await Frames(4); await Capture("category-settings");
   foreach(var tab in config.State.Order.ToArray()) config.Enable(tab,false);
   panels[2].Hide(); toggle.EmitSignal(BaseButton.SignalName.Pressed);
-  if(panels[0].Visible) throw new Exception("all-off must not open picker");
+  if(!panels[0].Visible || config.State.Selected != TabSettings.Starred) throw new Exception("favorites must remain accessible");
+  panels[0].Hide();
   foreach(var tab in config.State.Order.ToArray()) config.Enable(tab,true);
   config.Select("101");
   panels[2].Hide();

@@ -5,11 +5,14 @@ namespace AstralEmotes;
 
 public sealed class TabSettings
 {
+    public const string Starred = "favorites";
     public sealed class Saved
     {
         public List<string> Order { get; set; } = [];
         public HashSet<string> Disabled { get; set; } = [];
         public string Selected { get; set; } = "101";
+        public HashSet<int> Favorites { get; set; } = [];
+        public string ChatKey { get; set; } = "Enter";
         public string PingKey { get; set; } = "Alt";
         public double MessageDuration { get; set; } = 6;
     }
@@ -45,10 +48,20 @@ public sealed class TabSettings
         State.Order = (State.Order ?? []).Where(Groups.ContainsKey).Distinct().Concat(Groups.Keys.OrderBy(x => x).Where(x => !(State.Order ?? []).Contains(x))).ToList();
         State.Disabled ??= []; State.Disabled.RemoveWhere(x => !Groups.ContainsKey(x));
         State.MessageDuration = double.IsFinite(State.MessageDuration) && State.MessageDuration > 0 ? Math.Clamp(State.MessageDuration, .1, 3600) : 6;
+        State.Favorites ??= [];
+        var known = Groups.Values.SelectMany(ids => ids).ToHashSet();
+        State.Favorites.IntersectWith(known);
         EnsureSelection();
     }
-    public void EnsureSelection() { if (!Enabled.Contains(State.Selected)) State.Selected = Enabled.FirstOrDefault() ?? ""; }
-    public void Select(string id) { if (Enabled.Contains(id)) { State.Selected = id; Save(); } }
+    public IEnumerable<string> VisibleTabs => Enabled.Prepend(Starred);
+    public IEnumerable<int> Items(string id) => id == Starred ? State.Favorites.Order() : Groups[id];
+    public void ToggleFavorite(int id)
+    {
+        if (!State.Favorites.Remove(id)) State.Favorites.Add(id);
+        Save();
+    }
+    public void EnsureSelection() { if (State.Selected != Starred && !Enabled.Contains(State.Selected)) State.Selected = Enabled.FirstOrDefault() ?? Starred; }
+    public void Select(string id) { if (id == Starred || Enabled.Contains(id)) { State.Selected = id; Save(); } }
     public void Enable(string id, bool enabled) { if (enabled) State.Disabled.Remove(id); else State.Disabled.Add(id); EnsureSelection(); Save(); }
     public void Move(string id, int direction)
     {
