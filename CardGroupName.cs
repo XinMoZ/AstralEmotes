@@ -2,12 +2,9 @@ namespace AstralEmotes;
 
 public static class CardGroupName
 {
-    public static string Format(string baseName, string selectedTitle, bool multiUpgrade, IEnumerable<int> upgradeLevels)
+    public static string Format(string selectedTitle, int selectedLevel, IEnumerable<int> sameModelLevels)
     {
-        var levels = upgradeLevels.ToArray();
-        if (levels.Length <= 1) return selectedTitle;
-        string title = levels.All(x => x == levels[0]) ? selectedTitle
-            : baseName + (multiUpgrade ? $"(+{levels.Max()})" : "(+)");
-        return $"{title}x{levels.Length}";
+        int count = sameModelLevels.Count(level => level == selectedLevel);
+        return count > 1 ? $"{selectedTitle}x{count}" : selectedTitle;
     }
 }

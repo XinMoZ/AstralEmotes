@@ -143,9 +143,8 @@ public static class PingTargets
     private static TextPart Named(string text, Color? color = null) => new(text, color ?? PingText.Yellow);
     private static PingText DescribeCardGroup(CardModel selected, IEnumerable<CardModel> pile, string template)
     {
-        var matching = pile.Where(c => c.Id == selected.Id).ToArray();
-        string title = CardGroupName.Format(selected.TitleLocString.GetFormattedText(), selected.Title,
-            matching.Any(c => c.MaxUpgradeLevel > 1), matching.Select(c => c.CurrentUpgradeLevel));
+        var sameModelLevels = pile.Where(c => c.Id == selected.Id).Select(c => c.CurrentUpgradeLevel);
+        string title = CardGroupName.Format(selected.Title, selected.CurrentUpgradeLevel, sameModelLevels);
         // Change only displayed text. The hover callback still captures the selected card.
         return LocalText.Message(template, ("name", CardMessagePreview.Name(selected) with { Text = title }));
     }
