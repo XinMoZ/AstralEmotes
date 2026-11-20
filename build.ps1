@@ -36,6 +36,18 @@ try {
     if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
     $version = (Get-Content -LiteralPath 'AstralEmotes.json' -Encoding UTF8 | ConvertFrom-Json).version
     Compress-Archive -Path $destination -DestinationPath "dist/AstralEmotes-$version.zip" -Force
+
+    $workshopDir = Join-Path (Split-Path -Parent $PSScriptRoot) 'ModUploader-win-x64/AstralEmotes'
+    if (Test-Path -LiteralPath $workshopDir -PathType Container) {
+        $contentDir = Join-Path $workshopDir 'content'
+        New-Item -ItemType Directory -Path $contentDir -Force | Out-Null
+        $contentAssets = Join-Path $contentDir 'assets'
+        & robocopy (Join-Path $PSScriptRoot 'assets') $contentAssets /MIR /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+        if ($LASTEXITCODE -ge 8) { throw "Workshop asset copy failed (robocopy $LASTEXITCODE)" }
+        foreach ($name in @('AstralEmotes.dll', 'AstralEmotes.json')) {
+            Copy-Item -LiteralPath (Join-Path $destination $name) -Destination $contentDir -Force
+        }
+    }
 } finally {
     foreach ($key in $savedEnvironment.Keys) { [Environment]::SetEnvironmentVariable($key, $savedEnvironment[$key]) }
     Pop-Location
