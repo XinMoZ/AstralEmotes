@@ -18,9 +18,13 @@ try {
     Copy-Item -LiteralPath '.godot/mono/temp/bin/Release/AstralEmotes.dll' -Destination $destination
     Copy-Item -LiteralPath 'AstralEmotes.json' -Destination $destination
     Copy-Item -LiteralPath 'README.md' -Destination $destination
-    New-Item -ItemType Directory -Path "$destination/design" -Force | Out-Null
-    foreach ($document in @('localization.md', 'compatibility.md', 'acceptance.md')) {
-        Copy-Item -LiteralPath "design/$document" -Destination "$destination/design" -Force
+    # Older builds staged developer docs here; the staging directory is reused.
+    $legacyDesign = Join-Path $destination 'design'
+    if (Test-Path -LiteralPath $legacyDesign) {
+        $resolvedDesign = (Resolve-Path -LiteralPath $legacyDesign).ProviderPath
+        $expectedDesign = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'dist/AstralEmotes/design'))
+        if ($resolvedDesign -ne $expectedDesign) { throw "Unexpected staging path: $resolvedDesign" }
+        Remove-Item -LiteralPath $resolvedDesign -Recurse -Force
     }
     # Remove obsolete generated assets from the staging directory when upgrading the catalog.
     $assetDestination = [IO.Path]::GetFullPath((Join-Path $destination 'assets'))
