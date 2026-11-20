@@ -18,7 +18,7 @@ internal static class ItemQuantity
         for (int i = 0; i < inventory.Count; i++)
         {
             var relic = inventory[i];
-            if (relic.Id == selected.Id) count += relic.StackCount;
+            if (relic.Id == selected.Id) count++;
         }
         return count;
     }

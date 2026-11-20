@@ -5,7 +5,7 @@ namespace AstralEmotes;
 
 public static class RelicMessagePreview
 {
-    public static TextPart Name(RelicModel relic) => Name(relic, relic.StackCount);
+    public static TextPart Name(RelicModel relic) => Name(relic, 1);
     internal static TextPart Name(RelicModel relic, int count) => new(ItemQuantity.Title(relic.Title.GetFormattedText(), count), PingText.Yellow, (owner, show) =>
     {
         NHoverTipSet.Remove(owner);

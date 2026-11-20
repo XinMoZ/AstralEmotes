@@ -43,12 +43,36 @@ public partial class Probe : Node
         }
         catch(Exception ex) { GD.PrintErr("COMPAT FAIL: " + ex); GetTree().Quit(1); }
     }
+    private static void CheckRelicCounts(Assembly game, Assembly mod)
+    {
+        var relic = game.GetType("MegaCrit.Sts2.Core.Models.RelicModel", true)!;
+        var count = mod.GetType("AstralEmotes.ItemQuantity", true)!.GetMethod("Relics", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var types = new[] { "TuningFork", "PenNib", "StoneCalendar", "Circlet" }
+            .Select(name => game.GetType("MegaCrit.Sts2.Core.Models.Relics." + name, true)!).ToArray();
+        var inventory = Array.CreateInstance(relic, types.Length + 1);
+        for (int i = 0; i < types.Length; i++) inventory.SetValue(Activator.CreateInstance(types[i]), i);
+        // One stackable Circlet still occupies one inventory entry.
+        relic.GetProperty("StackCount")!.SetValue(inventory.GetValue(3), 7);
+        foreach (var type in types)
+        {
+            inventory.SetValue(Activator.CreateInstance(type), types.Length);
+            for (int i = 0; i < types.Length; i++)
+            {
+                var actual = (int)count.Invoke(null, [inventory, inventory.GetValue(i)])!;
+                if (actual != (type == types[i] ? 2 : 1))
+                    throw new Exception($"Unexpected inventory count for {types[i].Name}: {actual}");
+            }
+        }
+        GD.Print("RELIC COUNT PASS: TuningFork, PenNib, StoneCalendar and Circlet count inventory entries");
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RunProbe(string data, string modPath)
     {
         var game = AssemblyLoadContext.Default.LoadFromAssemblyPath(Path.Combine(data,"sts2.dll"));
         GD.Print("GAME: " + game.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
         var mod = AssemblyLoadContext.Default.LoadFromAssemblyPath(modPath);
+        CheckRelicCounts(game, mod);
         var offers = mod.GetType("AstralEmotes.MerchantOfferTargets",true)!;
         var purchasePatch = offers.GetNestedType("BeforePurchase",BindingFlags.NonPublic)!;
         var targets = ((IEnumerable<MethodBase>)purchasePatch.GetMethod("TargetMethods",BindingFlags.NonPublic|BindingFlags.Static)!.Invoke(null,null)!).ToArray();

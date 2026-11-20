@@ -121,7 +121,7 @@ Check(CardGroupName.Format("Searing Blow", 0, searingBlows) == "Searing Blow", "
 Console.WriteLine("PASS: card quantities count only the selected upgrade level");
 var relics = new MegaCrit.Sts2.Core.Models.RelicModel[] { new(1,3), new(2), new(1,2) };
 var potions = new MegaCrit.Sts2.Core.Models.PotionModel[] { new(8), new(9), new(8) };
-Check(ItemQuantity.Title("R", ItemQuantity.Relics(relics, relics[0])) == "Rx5", "combine same relic stacks");
+Check(ItemQuantity.Title("R", ItemQuantity.Relics(relics, relics[0])) == "Rx2", "count matching inventory entries regardless of stacks");
 Check(ItemQuantity.Title("R", ItemQuantity.Relics(relics, relics[1])) == "R", "single relic");
 Check(ItemQuantity.Title("P", ItemQuantity.Potions(potions, potions[0])) == "Px2", "duplicate potion slots");
 Check(ItemQuantity.Title("P", ItemQuantity.Potions(potions, potions[1])) == "P", "single potion");
