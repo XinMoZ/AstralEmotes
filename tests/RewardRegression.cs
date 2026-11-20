@@ -5,6 +5,8 @@ namespace MegaCrit.Sts2.Core.Models
 {
     public record AbstractModel(ulong Key);
     public record CardModel(ulong Key) : AbstractModel(Key);
+    public record RelicModel(ulong Key, int StackCount = 1) : AbstractModel(Key) { public ulong Id => Key; }
+    public record PotionModel(ulong Key) : AbstractModel(Key) { public ulong Id => Key; }
     public record ModelId(string Entry);
 }
 namespace MegaCrit.Sts2.Core.Runs

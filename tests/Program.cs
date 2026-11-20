@@ -1,6 +1,10 @@
 using AstralEmotes;
 
+if (args.Contains("--perf")) { PerformanceTests.Run(); return; }
 int checks = 0;
+Check(MessageLayout.Lines(new string('a', 80)).SequenceEqual(new[] { new string('a',40), new string('a',40) }), "full two-line capacity");
+Check(MessageLayout.Lines(new string('a', 81)).SequenceEqual(new[] { new string('a',40), new string('a',34) + "......" }), "reserve ellipsis on overflow");
+Check(MessageLayout.Lines("a" + new string('\u0301',50)).Single() == "......", "oversized grapheme remains intact");
 var legacy = Protocol.Encode(2, 1, 1); legacy[4] = 1;
 if (Protocol.Decode(legacy, out _, out _, out _)) throw new Exception("legacy protocol must not map to new artwork");
 void Check(bool value, string name) { checks++; if (!value) throw new Exception(name); }
@@ -115,4 +119,10 @@ Check(CardGroupName.Format("Searing Blow+2", 2, searingBlows) == "Searing Blow+2
 Check(CardGroupName.Format("Searing Blow+4", 4, searingBlows) == "Searing Blow+4x2", "exact +4 count");
 Check(CardGroupName.Format("Searing Blow", 0, searingBlows) == "Searing Blow", "single base copy");
 Console.WriteLine("PASS: card quantities count only the selected upgrade level");
+var relics = new MegaCrit.Sts2.Core.Models.RelicModel[] { new(1,3), new(2), new(1,2) };
+var potions = new MegaCrit.Sts2.Core.Models.PotionModel[] { new(8), new(9), new(8) };
+Check(ItemQuantity.Title("R", ItemQuantity.Relics(relics, relics[0])) == "Rx5", "combine same relic stacks");
+Check(ItemQuantity.Title("R", ItemQuantity.Relics(relics, relics[1])) == "R", "single relic");
+Check(ItemQuantity.Title("P", ItemQuantity.Potions(potions, potions[0])) == "Px2", "duplicate potion slots");
+Check(ItemQuantity.Title("P", ItemQuantity.Potions(potions, potions[1])) == "P", "single potion");
 LanRegression.Run();

@@ -27,6 +27,7 @@ public partial class EmoteOverlay : CanvasLayer
     private TextureButton emojiButton = null!, phraseButton = null!;
     private Label peerNames = null!;
     private Label status = null!;
+    private (string Category, string Language, int Count) displayedStatus;
     private ulong[] tooltipPeers = [];
     private double nextPeerNames;
     private readonly List<Control> messages = new();
@@ -423,16 +424,7 @@ public partial class EmoteOverlay : CanvasLayer
         settings.Position = (size - settings.Size) / 2;
         if (layoutSize != size || layoutTop != emojiButton.Position.Y) { layoutSize = size; layoutTop = emojiButton.Position.Y; ArrangeMessages(false); }
         transport.Tick(clock);
-        var connected = transport.ConnectedPeers;
-        status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(tabs.State.Selected)), ("count", connected.Length.ToString()));
-        if (peerNames.Visible && (!connected.SequenceEqual(tooltipPeers) || clock >= nextPeerNames || peerNames.Text.Length == 0))
-        {
-            tooltipPeers = connected; nextPeerNames = clock + 1;
-            var service = SessionContext.Service;
-            peerNames.Text = connected.Length == 0 || service == null ? LocalText.Get("ui.connected_none")
-                : LocalText.Get("ui.connected_names") + "\n" + string.Join("\n", connected.Select(id => PlatformUtil.GetPlayerNameRaw(service.Platform, id).Replace('\r', ' ').Replace('\n', ' ')));
-        }
-        if (peerNames.Visible) peerNames.Size = new Vector2(360, peerNames.GetCombinedMinimumSize().Y);
+        if (picker.IsVisibleInTree()) UpdatePeerStatus();
         if (messages.Count > 0)
         {
             if (clock >= expires) ClearMessages();
@@ -446,6 +438,25 @@ public partial class EmoteOverlay : CanvasLayer
                     row.Modulate = new Color(1, 1, 1, fade * (hovered ? .3f : 1f));
                 }
             }
+        }
+    }
+    private void UpdatePeerStatus()
+    {
+        var current = (Category: tabs.State.Selected, Language: uiLanguage, Count: transport.PeerCount);
+        if (current != displayedStatus)
+        {
+            displayedStatus = current;
+            status.Text = LocalText.Format("ui.connected", ("name", tabs.Name(current.Category)), ("count", current.Count.ToString()));
+        }
+        if (!peerNames.Visible) return;
+        var connected = transport.ConnectedPeers;
+        if (!connected.SequenceEqual(tooltipPeers) || clock >= nextPeerNames || peerNames.Text.Length == 0)
+        {
+            tooltipPeers = connected; nextPeerNames = clock + 1;
+            var service = SessionContext.Service;
+            peerNames.Text = connected.Length == 0 || service == null ? LocalText.Get("ui.connected_none")
+                : LocalText.Get("ui.connected_names") + "\n" + string.Join("\n", connected.Select(id => PlatformUtil.GetPlayerNameRaw(service.Platform, id).Replace('\r', ' ').Replace('\n', ' ')));
+            peerNames.Size = new Vector2(360, peerNames.GetCombinedMinimumSize().Y);
         }
     }
     private void ShowMessage(ulong sender, int id)

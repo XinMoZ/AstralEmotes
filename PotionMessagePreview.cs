@@ -6,7 +6,8 @@ namespace AstralEmotes;
 
 public static class PotionMessagePreview
 {
-    public static TextPart Name(PotionModel potion) => new(potion.Title.GetFormattedText(), PingText.Yellow, (owner, show) =>
+    public static TextPart Name(PotionModel potion) => Name(potion, 1);
+    internal static TextPart Name(PotionModel potion, int count) => new(ItemQuantity.Title(potion.Title.GetFormattedText(), count), PingText.Yellow, (owner, show) =>
     {
         NHoverTipSet.Remove(owner);
         if (!show) return;

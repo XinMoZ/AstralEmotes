@@ -14,6 +14,33 @@ public partial class Main : Node
   var overlay = new EmoteOverlay(); AddChild(overlay);
   await Frames(6);
   var controls = overlay.GetChild<Control>(0);
+  if (OS.GetCmdlineUserArgs().Contains("--perf-ui"))
+  {
+   // Exercise the production overlay with the QA session and transport, excluding frame waits/rendering.
+   overlay.SetProcess(false);
+   void MeasureOverlay(string state)
+   {
+    const int iterations = 600;
+    var timings = new double[5];
+    long allocated = 0;
+    for (int i = 0; i < 60; i++) overlay._Process(1d / 60);
+    for (int sample = 0; sample < timings.Length; sample++)
+    {
+     var bytes = GC.GetAllocatedBytesForCurrentThread();
+     var start = System.Diagnostics.Stopwatch.GetTimestamp();
+     for (int i = 0; i < iterations; i++) overlay._Process(1d / 60);
+     timings[sample] = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMicroseconds / iterations;
+     allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
+    }
+    Array.Sort(timings);
+    GD.Print($"PERF overlay {state}: {timings[2]:F3} us/tick median, {allocated / (5d * iterations):F1} managed B/tick");
+   }
+   MeasureOverlay("picker closed");
+   controls.GetChild<TextureButton>(0).EmitSignal(BaseButton.SignalName.Pressed);
+   await Frames(3);
+   MeasureOverlay("picker open");
+   GetTree().Quit(); return;
+  }
   if (OS.GetCmdlineUserArgs() is [_, "--settings-test", var shared])
   {
    var context = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(Control).Assembly)!;

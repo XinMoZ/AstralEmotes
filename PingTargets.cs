@@ -259,7 +259,8 @@ public static class PingTargets
             };
             if (pile != null) return DescribeCardGroup(groupedCard, pile, template);
         }
-        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => PotionMessagePreview.Name(p), RelicModel r => RelicMessagePreview.Name(r), _ => null };
+        TextPart? title = model switch { CardModel c => CardMessagePreview.Name(c), PotionModel p => PotionMessagePreview.Name(p, ping.Kind == PingKind.Potion ? ItemQuantity.Potions(player.Potions, p) : 1),
+            RelicModel r => RelicMessagePreview.Name(r, ping.Kind == PingKind.Relic ? ItemQuantity.Relics(player.Relics, r) : r.StackCount), _ => null };
         return title == null ? null : LocalText.Message(template, ("name", title));
     }
 }

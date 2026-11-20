@@ -12,7 +12,7 @@ namespace AstralEmotes
  {
   public event Action<ulong,int>? Emote;
   public event Action<ulong,PingSignal>? Ping;
-  public int PeerCount => 2;
+  public int PeerCount => ConnectedPeers.Length;
   public ulong[] ConnectedPeers { get; set; } = [2,3];
   public void Tick(double time) { }
   public event Action<ulong,string>? Chat;
