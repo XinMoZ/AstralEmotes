@@ -17,7 +17,7 @@ try {
     New-Item -ItemType Directory -Path "$destination/assets" -Force | Out-Null
     Copy-Item -LiteralPath '.godot/mono/temp/bin/Release/AstralEmotes.dll' -Destination $destination
     Copy-Item -LiteralPath 'AstralEmotes.json' -Destination $destination
-    Copy-Item -LiteralPath 'README.md' -Destination $destination
+    Copy-Item -LiteralPath 'release/README.md' -Destination $destination -Force
     # Older builds staged developer docs here; the staging directory is reused.
     $legacyDesign = Join-Path $destination 'design'
     if (Test-Path -LiteralPath $legacyDesign) {
