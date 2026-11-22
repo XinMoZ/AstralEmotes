@@ -16,11 +16,11 @@ internal static class PotionCardTargets
     private sealed class RoomOffers
     {
         public readonly Dictionary<ulong, Selection> Active = [];
-        public readonly Dictionary<(ulong Player, PingSignal Ping), (PotionModel Potion, CardModel Card)> Seen = [];
+        public readonly Dictionary<(ulong Player, PingSignal Ping), (PotionModel Potion, CardModel Card, string Template)> Seen = [];
     }
     private static readonly ConditionalWeakTable<AbstractRoom, RoomOffers> rooms = new();
 
-    private static void Track(PotionModel potion, Player player, IEnumerable<CardModel> cards, Task completion)
+    private static void Track(PotionModel potion, Player player, IEnumerable<CardModel> cards, Task completion, string template)
     {
         if (PingTargets.Run?.CurrentRoom is not { } room || completion.IsFaulted || completion.IsCanceled) return;
         var offers = rooms.GetOrCreateValue(room);
@@ -31,7 +31,7 @@ internal static class PotionCardTargets
         {
             var ping = new PingSignal(PingKind.PotionCard, potionId, context, PingTargets.ModelKey(card));
             active[card] = ping;
-            offers.Seen[(player.NetId, ping)] = (potion, card);
+            offers.Seen[(player.NetId, ping)] = (potion, card, template);
         }
         offers.Active[player.NetId] = new(completion, active);
     }
@@ -48,7 +48,7 @@ internal static class PotionCardTargets
     {
         if (PingTargets.Run?.CurrentRoom is not { } room || !rooms.TryGetValue(room, out var offers)
             || !offers.Seen.TryGetValue((player, ping), out var offer)) return null;
-        return LocalText.Message("ping.PotionCard", ("potion", PotionMessagePreview.Name(offer.Potion)),
+        return LocalText.Message(offer.Template, ("potion", PotionMessagePreview.Name(offer.Potion)),
             ("card", CardMessagePreview.Name(offer.Card)));
     }
 
@@ -57,7 +57,7 @@ internal static class PotionCardTargets
     {
         private static void Postfix(PlayerChoiceContext context, IReadOnlyList<CardModel> cards, Player player, Task<CardModel?> __result)
         {
-            if (context.LastInvolvedModel is PotionModel potion) Track(potion, player, cards, __result);
+            if (context.LastInvolvedModel is PotionModel potion) Track(potion, player, cards, __result, "ping.PotionCard");
         }
     }
 
@@ -67,7 +67,7 @@ internal static class PotionCardTargets
     {
         private static void Postfix(PlayerChoiceContext context, CardPile pile, Player player, Task<IEnumerable<CardModel>> __result)
         {
-            if (context.LastInvolvedModel is PotionModel potion) Track(potion, player, pile.Cards, __result);
+            if (context.LastInvolvedModel is PotionModel potion) Track(potion, player, pile.Cards, __result, "ping.PotionCardTarget");
         }
     }
 
@@ -77,7 +77,7 @@ internal static class PotionCardTargets
         private static void Postfix(Player player, Func<CardModel, bool>? filter, AbstractModel source, Task<IEnumerable<CardModel>> __result)
         {
             if (source is PotionModel potion && player.PlayerCombatState?.Hand is { } hand)
-                Track(potion, player, filter == null ? hand.Cards : hand.Cards.Where(filter), __result);
+                Track(potion, player, filter == null ? hand.Cards : hand.Cards.Where(filter), __result, "ping.PotionCardTarget");
         }
     }
 }
