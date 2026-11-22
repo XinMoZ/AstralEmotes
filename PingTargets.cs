@@ -103,6 +103,8 @@ public static class PingTargets
             if (n is NCard { Model: { } card })
             {
                 if (card.IsMutable && card.Owner != null && card.Owner.NetId != Local) return [];
+                if (ancestors.Any(x => x is NChooseACardSelectionScreen or NCombatPileCardSelectScreen or NHandCardHolder)
+                    && PotionCardTargets.At(Local, card) is { } potionPing) return [potionPing];
                 var me = run.GetPlayer(Local);
                 if (ancestors.Any(x => x is NCardRewardSelectionScreen or NSimpleCardSelectScreen))
                     return CombatRewardTargets.Find(Local, ModelKey(card), card) != null ? One(PingKind.RewardCard, ModelKey(card)) : [];
@@ -196,6 +198,7 @@ public static class PingTargets
             return LocalText.Message("ping." + ping.Kind + (power.StackType == PowerStackType.Counter ? ".stacked" : ""),
                 ("name", Named(name, Colors.Red)), ("count", Named(power.DisplayAmount.ToString())), ("power", Named(power.Title.GetFormattedText())));
         }
+        if (ping.Kind == PingKind.PotionCard) return PotionCardTargets.Describe(sender, ping);
         if (ping.Target != sender) return null;
         AbstractModel? model = null;
         string template = "ping.Owned";
