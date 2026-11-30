@@ -325,6 +325,10 @@ public partial class EmoteOverlay : CanvasLayer
         captureButton = null;
     }
     public void OpenSettings() { CloseMenus(); pingOverlay.Cancel(); settings.Show(); root.Show(); BuildSettings(); }
+    internal bool OtherChatOwnsEnter() =>
+        GetTree().Root.GetNodeOrNull<Control>("LanConnectRoomChatOverlay/RoomChatOverlayRoot")?.IsVisibleInTree() == true ||
+        GetParent().GetChildren().Any(node => node is CanvasLayer { Visible: true } && node.GetType().FullName == "Typing.ChatPanel");
+
     private bool OpenChat()
     {
         if (!GetWindow().HasFocus() || !root.Visible || SessionContext.Key == null || chat.Visible ||
@@ -360,7 +364,7 @@ public partial class EmoteOverlay : CanvasLayer
         if (e is InputEventKey { Pressed: true, Echo: false } enter && Enum.TryParse<Key>(tabs.State.ChatKey, out var bindingKey) &&
             (enter.Keycode == bindingKey || (bindingKey == Key.Enter && enter.Keycode == Key.KpEnter)) &&
             (!enter.AltPressed || bindingKey == Key.Alt) && (!enter.CtrlPressed || bindingKey == Key.Ctrl) &&
-            (!enter.ShiftPressed || bindingKey == Key.Shift) && (!enter.MetaPressed || bindingKey == Key.Meta) && OpenChat())
+            (bindingKey != Key.Enter || !OtherChatOwnsEnter()) && (!enter.ShiftPressed || bindingKey == Key.Shift) && (!enter.MetaPressed || bindingKey == Key.Meta) && OpenChat())
         {
             GetViewport().SetInputAsHandled();
             return;

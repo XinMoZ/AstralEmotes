@@ -14,6 +14,24 @@ public partial class Main : Node
   var overlay = new EmoteOverlay(); AddChild(overlay);
   await Frames(6);
   var controls = overlay.GetChild<Control>(0);
+  if (OS.GetCmdlineUserArgs().Contains("--chat-compat-test"))
+  {
+   var layer = new CanvasLayer { Name = "LanConnectRoomChatOverlay" };
+   GetTree().Root.AddChild(layer);
+   var panel = new Control { Name = "RoomChatOverlayRoot" };
+   layer.AddChild(panel);
+   if (!overlay.OtherChatOwnsEnter()) throw new Exception("LAN room chat lost Enter");
+   panel.Hide();
+   if (overlay.OtherChatOwnsEnter()) throw new Exception("inactive LAN chat captured Enter");
+   var randomChat = new Typing.ChatPanel();
+   AddChild(randomChat);
+   if (!overlay.OtherChatOwnsEnter()) throw new Exception("Steam random match chat lost Enter");
+   randomChat.Hide();
+   if (overlay.OtherChatOwnsEnter()) throw new Exception("hidden chat captured Enter");
+   GD.Print("CHAT COMPAT PASS: active and inactive LAN Connect and SteamRandomMatch panels");
+   GetTree().Quit();
+   return;
+  }
   if (OS.GetCmdlineUserArgs().Contains("--perf-ui"))
   {
    // Exercise the production overlay with the QA session and transport, excluding frame waits/rendering.

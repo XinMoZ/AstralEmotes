@@ -22,7 +22,10 @@ namespace MegaCrit.Sts2.Core.Multiplayer.Transport.ENet
 namespace MegaCrit.Sts2.Core.Multiplayer
 {
     public class NetHostGameService : Runs.NetService { public ENetHost NetHost = new(); }
-    public class NetClientGameService : Runs.NetService { public ENetClient NetClient = new(); }
+    public class NetClientGameService : Runs.NetService { public ENetClient NetClient = new();
+        public Action<Messages.Lobby.InitialGameInfoMessage, ulong>? InitialInfo;
+        public void RegisterMessageHandler<T>(Action<T, ulong> handler) =>
+            InitialInfo += (msg, sender) => handler((T)(object)msg, sender); }
 }
 namespace MegaCrit.Sts2.Core.Multiplayer.Game
 {

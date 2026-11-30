@@ -66,3 +66,5 @@ namespace MegaCrit.Sts2.Core.Multiplayer.Game
  public enum NetGameType { Singleplayer, Host, Client }
  public static class NetGameTypeExtensions { public static bool IsMultiplayer(this NetGameType type) => type is NetGameType.Host or NetGameType.Client; }
 }
+
+namespace Typing { public partial class ChatPanel : Godot.CanvasLayer { } }

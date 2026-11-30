@@ -52,8 +52,12 @@ internal static class LanRegression
             c.NetClient.NetId = c.NetId;
             Activate(i);
             if (transports[i].PublishChat("unsupported") || c.NetClient.Sent.Count != 0) throw new Exception("unknown host probe");
-            Patch("ObserveHost","Postfix").Invoke(null,[new JoinFlow { NetService = c },
-                new InitialGameInfoMessage { otherMods = ["AstralEmotes-0.7.0"] }]);
+            Patch("ObserveHost","Postfix").Invoke(null,[c]);
+            var info = new InitialGameInfoMessage { otherMods = ["sts2_lan_connect-0.6.4", "AstralEmotes-0.7.11"] };
+            c.InitialInfo!(info, 99);
+            if (transports[i].PublishChat("wrong sender")) throw new Exception("trusted non-host version");
+            if (i == 1) c.InitialInfo(info, c.NetClient.HostNetId);
+            else LanRelay.ObserveVersion(c, c.NetClient.HostNetId, info);
         }
         for (int i=0;i<35;i++) Pump();
         if (transports.Any(t=>t.PeerCount != 2)) throw new Exception("LAN handshake");
@@ -63,6 +67,18 @@ internal static class LanRegression
         if (!transports[1].PublishChat("你好")) throw new Exception("LAN chat send");
         for (int i=0;i<10;i++) Pump();
         if (!seen.SequenceEqual(new[]{(2UL,"你好")})) throw new Exception("LAN relay attribution/delivery");
+        var receivedPings = new List<(ulong, PingSignal)>();
+        var receivedEmotes = new List<(ulong, int)>();
+        transports[1].Ping += (id, ping) => receivedPings.Add((id, ping));
+        transports[2].Emote += (id, emote) => receivedEmotes.Add((id, emote));
+        var mark = new PingSignal(PingKind.MapCaution, 5, 123, 0);
+        Activate(2);
+        if (!transports[2].Publish(mark)) throw new Exception("LAN client ping send");
+        Activate(0);
+        if (!transports[0].Publish(7)) throw new Exception("LAN host emote send");
+        for (int i=0;i<10;i++) Pump();
+        if (!receivedPings.SequenceEqual(new[]{(3UL,mark)}) || !receivedEmotes.SequenceEqual(new[]{(1UL,7)}))
+            throw new Exception("LAN ping or emote lost or misattributed");
         if (!(bool)Patch("HostPackets","Prefix").Invoke(null,[host,2UL,new byte[32]])!) throw new Exception("game packet intercepted");
         Activate(0);
         Patch("HostDisconnect","Prefix").Invoke(null,[host,3UL]);

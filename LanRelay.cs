@@ -101,17 +101,37 @@ internal sealed class LanRelay
             receive?.Invoke(peer, body);
     }
 
-    [HarmonyPatch(typeof(JoinFlow), "HandleInitialGameInfoMessage")]
+    internal static void ObserveVersion(NetClientGameService service, ulong sender, object info)
+    {
+        if (service.NetClient is not ENetClient client || sender != client.HostNetId) return;
+        info = info.GetType().GetField("versionInfo")?.GetValue(info) ?? info;
+        // Newer games advertise the list during transport handshake only.
+        if (info.GetType().GetField("otherMods") is not { } field) return;
+        hosts.Remove(client);
+        if (field.GetValue(info) is IEnumerable<string> mods && mods.Any(SupportsRelay))
+            hosts.GetOrCreateValue(client);
+    }
+
+    private static bool SupportsRelay(string id)
+    {
+        const string prefix = "AstralEmotes-";
+        return id.StartsWith(prefix, StringComparison.Ordinal) && Version.TryParse(id.AsSpan(prefix.Length), out var v)
+            && v.Major == 0 && v.Minor == 7 && v.Build >= 0;
+    }
+
+    [HarmonyPatch(typeof(NetClientGameService), "Initialize")]
     private static class ObserveHost
     {
-        private static void Postfix(JoinFlow __instance, InitialGameInfoMessage __0)
+        private static readonly ConditionalWeakTable<NetClientGameService, object> registered = new();
+        private static void Postfix(NetClientGameService __instance)
         {
-            if (typeof(JoinFlow).GetProperty("NetService")?.GetValue(__instance) is not NetClientGameService { NetClient: ENetClient client }) return;
-            object info = __0;
-            info = info.GetType().GetField("versionInfo")?.GetValue(info) ?? info;
+            if (__instance.NetClient is not ENetClient client) return;
             hosts.Remove(client);
-            if (info.GetType().GetField("otherMods")?.GetValue(info) is IEnumerable<string> mods &&
-                mods.Any(id => id is "AstralEmotes-0.7.0" or "AstralEmotes-0.7.1" or "AstralEmotes-0.7.2" or "AstralEmotes-0.7.3" or "AstralEmotes-0.7.4" or "AstralEmotes-0.7.5" or "AstralEmotes-0.7.6" or "AstralEmotes-0.7.7" or "AstralEmotes-0.7.8" or "AstralEmotes-0.7.9" or "AstralEmotes-0.7.10")) hosts.GetOrCreateValue(client);
+            registered.GetValue(__instance, service =>
+            {
+                service.RegisterMessageHandler<InitialGameInfoMessage>((message, sender) => ObserveVersion(service, sender, message));
+                return new object();
+            });
         }
     }
 

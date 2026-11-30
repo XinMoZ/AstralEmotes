@@ -21,7 +21,18 @@ public static class SessionContext
     private static RunState? Run => RunManager.Instance.IsInProgress && !RunManager.Instance.IsCleaningUp ? RunManager.Instance.DebugOnlyGetState() : null;
     public static object? Key => (object?)Run ?? Lobby;
     public static INetGameService? Service => Run != null ? RunManager.Instance.NetService : Lobby?.NetService;
-    public static IEnumerable<ulong> Members => Run is { } run ? run.Players.Select(p => p.NetId) : LobbyCompatibility.Players(Lobby).Select(p => p.Id);
+    private static readonly Lazy<Func<ulong, bool>?> isPuppet = new(() =>
+        AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "SteamRandomMatchMod")?
+            .GetType("SteamRandomMatchMod.Puppet.PuppetSession")?.GetMethod("IsFakePuppet", [typeof(ulong)])?
+            .CreateDelegate<Func<ulong, bool>>());
+    public static IEnumerable<ulong> Members
+    {
+        get
+        {
+            var players = Run is { } run ? run.Players.Select(p => p.NetId) : LobbyCompatibility.Players(Lobby).Select(p => p.Id);
+            return isPuppet.Value is { } fake ? players.Where(id => !fake(id)) : players;
+        }
+    }
     public static CharacterModel? Character(ulong id) => Run is { } run ? run.GetPlayer(id)?.Character : LobbyCompatibility.Players(Lobby).FirstOrDefault(p => p.Id == id).Character;
     [HarmonyPatch(typeof(NCharacterSelectScreen), nameof(NCharacterSelectScreen._Process))]
     private static class ObserveSelection
