@@ -9,6 +9,24 @@ public static class SettingsIntegration
 {
     private static void Postfix(NSettingsScreen __instance)
     {
+        if (EmoteOverlay.Instance != null) { Install(__instance); return; }
+
+        void Unsubscribe()
+        {
+            Entry.OverlayReady -= InstallWhenReady;
+            __instance.TreeExiting -= Unsubscribe;
+        }
+        void InstallWhenReady()
+        {
+            Unsubscribe();
+            Install(__instance);
+        }
+        __instance.TreeExiting += Unsubscribe;
+        Entry.OverlayReady += InstallWhenReady;
+    }
+
+    private static void Install(NSettingsScreen __instance)
+    {
         if (RitsuSettings.TryRegister()) return;
         var list = __instance.GetNodeOrNull<VBoxContainer>("%GeneralSettings/VBoxContainer");
         if (list == null || list.HasNode("AstralEmotesSettings")) return;

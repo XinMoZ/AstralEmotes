@@ -41,8 +41,7 @@ public partial class EmoteOverlay : CanvasLayer
     private int scrollStart;
     public override void _Ready()
     {
-        Instance = this;
-        GetTree().NodeAdded += ObserveSettingsMenu;
+
         Layer = 30; ProcessMode = ProcessModeEnum.Always;
         root = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Theme = new Theme { DefaultFont = NativeFonts.Current } };
         AddChild(root);
@@ -116,6 +115,8 @@ public partial class EmoteOverlay : CanvasLayer
         transport.Chat += (sender, text) => ShowMessageCore(sender, Protocol.EmoteCount, new PingText(text));
         transport.Emote += ShowMessage;
         transport.Ping += (sender, ping) => { if (PingTargets.Describe(sender, ping) is { } text) { ShowMessageCore(sender, Protocol.EmoteCount, text); PingEffects.Show(sender, ping); } };
+        GetTree().NodeAdded += ObserveSettingsMenu;
+        Instance = this;
     }
     private string uiLanguage = "";
     private string fontLanguage = "";
