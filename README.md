@@ -27,11 +27,15 @@ dotnet run --project tests/ProtocolTests.csproj -c Release
 
 ## Package with emotes
 
-The source checkout includes the catalog and translations. To package the mod, copy `emote_*.png` and `emote_*.json` from the matching Workshop installation's `assets` directory into `assets/`. Keep the repository catalog and translations. Alternatively, place the original image files listed in `assets/catalog.json` in a sibling directory named `starengine-emotes` and run `python tools/prepare_assets.py` with Pillow installed. Catalog IDs must remain stable for multiplayer.
+The repository includes the emote atlases, animation metadata, catalog and translations. To regenerate the atlases, place the original files listed in `assets/catalog.json` in a sibling directory named `starengine-emotes` and run `python tools/prepare_assets.py` with Pillow installed. Keep catalog IDs stable for multiplayer.
 
 Run `./build.ps1` with PowerShell 7 to produce the release ZIP in `dist/`. If a sibling `ModUploader-win-x64/AstralEmotes` workspace exists, the script also updates its `content/` directory and mirrors its assets.
 
 Production code lives in `src/`. The protocol tests simulate peer delivery. For UI checks, use `tests/qa/` with the emotes and the game's PCK. To check assembly compatibility, run `./verify-compatibility.ps1 -StableDir <path> -BetaDir <path> -GodotPath <MegaDot-console-exe>` with two distinct game builds.
+
+## Emote credits
+
+The emotes come from *Astral Party*, developed by STAR ENGINE PROJECT and published by Neverland Entertainment. Thanks to the original artists and the Astral Party Wiki contributors. AstralEmotes converts animations from the wiki’s emote collection into sprite sheets and frame timings. Original filenames are listed in `assets/catalog.json`. [Game on Steam](https://store.steampowered.com/app/2622000/) · [Wiki emote collection](https://wiki.biligame.com/starengine/Category:文件/表情)
 
 ## License
 

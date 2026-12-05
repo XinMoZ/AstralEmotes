@@ -21,3 +21,9 @@
 - **0.7.6**　分享卡牌时，只统计当前手牌或牌堆中强化等级相同的同名牌。例如，一张「打击」和一张「打击+」会分别计数。
 - **0.7.5**　将鼠标移到消息中的药水名称上，即可查看药水图标和效果。药水栏、奖励和商店中的药水都支持预览。
 - **0.7.4**　再次点击右上角的 ↵ 按钮即可收起聊天框并放弃草稿。
+
+## 表情素材致谢
+
+表情出自《星引擎 Party》，由 STAR ENGINE PROJECT 开发、Neverland Entertainment 发行。感谢原作美术团队与星引擎 Party Wiki 贡献者。原图来自 Wiki 的表情分类，AstralEmotes 将动画转换为图集与逐帧时长。原始文件名可在 `assets/catalog.json` 中查询。[原作 Steam 页面](https://store.steampowered.com/app/2622000/) · [Wiki 表情分类](https://wiki.biligame.com/starengine/Category:文件/表情)
+
+原创代码采用 MIT 许可证。表情素材归各自权利人所有，代码许可证不覆盖这些素材。

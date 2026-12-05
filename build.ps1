@@ -46,6 +46,7 @@ try {
     if (Test-Path -LiteralPath $legacyNames) { Remove-Item -LiteralPath $legacyNames }
     Get-ChildItem -LiteralPath $assetDestination -File | Where-Object { $_.Name -match '^emote_\d+\.(png|json)$' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot ('assets/' + $_.Name))) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
+    Copy-Item -LiteralPath 'LICENSE' -Destination "$destination/assets/LICENSE" -Force
     $version = (Get-Content -LiteralPath 'AstralEmotes.json' -Encoding UTF8 | ConvertFrom-Json).version
     Compress-Archive -Path $destination -DestinationPath "dist/AstralEmotes-$version.zip" -Force
 
@@ -56,6 +57,7 @@ try {
         $contentAssets = Join-Path $contentDir 'assets'
         & robocopy (Join-Path $PSScriptRoot 'assets') $contentAssets /MIR /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
         if ($LASTEXITCODE -ge 8) { throw "Workshop asset copy failed (robocopy $LASTEXITCODE)" }
+        Copy-Item -LiteralPath 'LICENSE' -Destination "$contentAssets/LICENSE" -Force
         foreach ($name in @('AstralEmotes.dll', 'AstralEmotes.json')) {
             Copy-Item -LiteralPath (Join-Path $destination $name) -Destination $contentDir -Force
         }
