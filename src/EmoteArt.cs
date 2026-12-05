@@ -24,7 +24,7 @@ public partial class EmoteArt : Control
     {
         if (file.StartsWith("emote_") && int.TryParse(System.IO.Path.GetFileNameWithoutExtension(file)[6..], out int id)) file = $"emote_{ResolveAsset(id):000}" + System.IO.Path.GetExtension(file);
 #if UI_QA
-        return ProjectSettings.GlobalizePath("res://../assets/" + file);
+        return ProjectSettings.GlobalizePath("res://../../assets/" + file);
 #else
         return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(typeof(Entry).Assembly.Location)!, "assets", file);
 #endif

@@ -28,7 +28,7 @@ try {
         Copy-Item -LiteralPath '.godot/mono/temp/bin/Release/AstralEmotes.dll' -Destination (Join-Path $output "$($target.Name).dll") -Force
     }
     if($targets[0].Hash -eq $targets[1].Hash) { throw 'Both targets contain the same game DLL; cannot verify two versions.' }
-    dotnet build compat/CompatibilityProbe.csproj -c Debug --ignore-failed-sources
+    dotnet build tests/compat/CompatibilityProbe.csproj -c Debug --ignore-failed-sources
     if($LASTEXITCODE -ne 0) { throw 'Probe build failed' }
     # Isolate the already-installed .NET 9 runtime: older Harmony cannot run under .NET 10.
     $runtime = Get-ChildItem -LiteralPath (Join-Path $DotnetRoot 'shared/Microsoft.NETCore.App') -Directory | Where-Object Name -Like '9.*' | Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
@@ -45,7 +45,7 @@ try {
         foreach($runtimeTarget in $targets) {
             $mod = Join-Path $output "$($build.Name).dll"
             $gameData = Join-Path $runtimeTarget.Directory 'data_sts2_windows_x86_64'
-            $log = & $GodotPath --headless --path (Join-Path $PSScriptRoot 'compat') -- $gameData $mod 2>&1 | ForEach-Object { $_.ToString() }
+            $log = & $GodotPath --headless --path (Join-Path $PSScriptRoot 'tests/compat') -- $gameData $mod 2>&1 | ForEach-Object { $_.ToString() }
             $code = $LASTEXITCODE
             $log | Set-Content -Encoding utf8NoBOM (Join-Path $output "$($build.Name)-on-$($runtimeTarget.Name).log")
             $log | Write-Output

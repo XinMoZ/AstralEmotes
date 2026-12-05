@@ -1,6 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net9.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup><Compile Include="../SteamLink.cs"/><Compile Include="../LanRelay.cs"/><Compile Include="../Protocol.cs" Link="Protocol.cs" /><Compile Include="../EmoteTransport.cs" Link="EmoteTransport.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="../EnemyNames.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="../TabSettings.cs" Link="TabSettings.cs" /><Compile Include="../PingSignal.cs" Link="PingSignal.cs" /></ItemGroup>
-<ItemGroup><Compile Include="../MessageLayout.cs" Link="MessageLayout.cs" /></ItemGroup><ItemGroup><Compile Include="../RewardTargets.cs" Link="RewardTargets.cs" /></ItemGroup><ItemGroup><Compile Include="../TextCatalog.cs" Link="TextCatalog.cs"/></ItemGroup><ItemGroup><Compile Include="../ItemQuantity.cs"/><Compile Include="../CardGroupName.cs" /></ItemGroup><ItemGroup><Compile Include="../CombatRewardTargets.cs" /></ItemGroup></Project>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/SteamLink.cs" />
+    <Compile Include="../src/LanRelay.cs" />
+    <Compile Include="../src/Protocol.cs" />
+    <Compile Include="../src/EmoteTransport.cs" />
+    <Compile Include="../src/EnemyNames.cs" />
+    <Compile Include="../src/TabSettings.cs" />
+    <Compile Include="../src/PingSignal.cs" />
+    <Compile Include="../src/MessageLayout.cs" />
+    <Compile Include="../src/RewardTargets.cs" />
+    <Compile Include="../src/TextCatalog.cs" />
+    <Compile Include="../src/ItemQuantity.cs" />
+    <Compile Include="../src/CardGroupName.cs" />
+    <Compile Include="../src/CombatRewardTargets.cs" />
+    <Compile Remove="qa/**/*.cs;compat/**/*.cs" />
+  </ItemGroup>
+</Project>

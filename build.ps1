@@ -1,4 +1,6 @@
-param([string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2')
+param([string]$GameDir = $env:STS2_GAME_DIR)
+if (!$GameDir) { $GameDir = Join-Path ${env:ProgramFiles(x86)} 'Steam/steamapps/common/Slay the Spire 2' }
+$GameDir = (Resolve-Path -LiteralPath $GameDir -ErrorAction Stop).Path
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 Push-Location $PSScriptRoot
@@ -7,6 +9,16 @@ foreach ($key in @('APPDATA', 'DOTNET_CLI_HOME', 'NUGET_PACKAGES', 'DOTNET_CLI_T
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key)
 }
 try {
+    $catalog = Get-Content -LiteralPath 'assets/catalog.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+    foreach ($item in $catalog) {
+        if ($null -ne $item.alias) { continue }
+        $stem = 'assets/emote_{0:D3}' -f $item.id
+        foreach ($ext in 'png','json') {
+            if (!(Test-Path -LiteralPath "$stem.$ext" -PathType Leaf)) {
+                throw "Missing $stem.$ext. See README.md for the emote assets required for packaging."
+            }
+        }
+    }
     $env:APPDATA = Join-Path $PSScriptRoot '.build/appdata'
     $env:DOTNET_CLI_HOME = Join-Path $PSScriptRoot '.build'
     $env:NUGET_PACKAGES = Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages'
