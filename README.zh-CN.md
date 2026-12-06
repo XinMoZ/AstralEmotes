@@ -1,19 +1,47 @@
-# AstralEmotes
+<div align="center">
 
-[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3799007500) · [English](README.md) · [简体中文](README.zh-CN.md)
+# AstralEmotes · 杀戮尖塔 2 联机标记与表情
 
-**Ping Everything** 是《杀戮尖塔 2》的联机交流模组。你可以标记卡牌、药水、遗物、敌人、地图地点和奖励。队友将鼠标移到消息中的物品名上，就能查看卡面或物品详情。模组也支持星引擎 Party 动态表情、定型文和文字聊天。
+**点一张牌给队友看，标记要集火的敌人，或发个表情回应。**
 
-## 安装与使用
+[![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3799007500-1b2838?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3799007500)
+[![Version](https://img.shields.io/badge/version-0.7.12-blue)](AstralEmotes.json)
+[![MIT](https://img.shields.io/badge/Code-MIT-green)](LICENSE)
+[![Multiplayer](https://img.shields.io/badge/Multiplayer-Steam%20%26%20ENet-orange)](#联机兼容性)
 
-在 Steam 创意工坊订阅，或将发布包里的整个 `AstralEmotes` 文件夹解压到游戏的 `mods` 目录。启用模组后重启游戏。装过旧版 `SpireEmotes` 的玩家请先移出旧版。
+[English](README.md) | **简体中文**
 
-- 按 **Alt** 后点击目标即可标记，按 **Esc** 取消。
-- 点击右上角的表情按钮选图。点星号可收藏或取消收藏。
-- 按 **Enter** 或点击 **↵** 打开聊天。其他模组的聊天面板启用时，可使用 **↵** 或自定义快捷键。
-- 在 RitsuLib 或游戏常规设置中调整表情分类、快捷键和消息停留时间。
+</div>
 
-Steam 房间中，装有模组的玩家直接互发消息，房主可以不安装。ENet 房间需要房主安装 AstralEmotes 来转发消息。其他玩家可照常加入。[近期更新](release/README.md)
+---
+
+## 安装
+
+**Steam 订阅** · 在[创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3799007500)订阅 AstralEmotes，在游戏中启用模组后重启。
+
+**手动安装** · 将发布包里的整个 `AstralEmotes/` 文件夹解压到游戏的 `mods/` 目录，启用后重启。装过旧版 `SpireEmotes` 的玩家请先移出旧版。
+
+## 游戏内操作
+
+| 功能 | 操作 |
+| --- | --- |
+| **标记目标** | 按 <kbd>Alt</kbd> 后点击卡牌、药水、遗物、敌人、地图地点或奖励。按 <kbd>Esc</kbd> 取消。 |
+| **查看详情** | 将鼠标移到消息中的卡牌、药水或遗物名称上，即可预览卡面或物品说明。 |
+| **表情与定型文** | 用右上角的按钮发送《星引擎 Party》表情或定型文。点击表情右下角的 ★ 可收藏或取消收藏。 |
+| **文字聊天** | 按 <kbd>Enter</kbd> 或点击 **↵** 打开输入框，再按 <kbd>Enter</kbd> 发送。 |
+
+在 **RitsuLib** 或 **游戏设置 → 常规** 中调整表情分类、快捷键和消息停留时间。其他模组使用 Enter 聊天时，可点击 **↵** 或另设快捷键。
+
+## 联机兼容性
+
+| 房间类型 | 谁需要安装 AstralEmotes？ |
+| --- | --- |
+| **Steam** | 需要互发消息的玩家。队友之间直接通信，房主可不安装。 |
+| **ENet / 局域网** | 房主和需要互发消息的玩家。消息由房主转发。 |
+
+两种房间都允许未安装 AstralEmotes 的玩家加入。[近期版本更新](release/README.md)
+
+---
 
 ## 编译与测试
 
@@ -25,7 +53,7 @@ dotnet build AstralEmotes.csproj -c Release
 dotnet run --project tests/ProtocolTests.csproj -c Release
 ```
 
-## 打包表情资源
+### 打包与验证
 
 仓库已包含表情图集、动画数据、表情目录和翻译，可直接打包。如需重新生成图集，将 `assets/catalog.json` 中列出的原图放入与仓库同级的 `starengine-emotes` 文件夹，安装 Pillow 后执行 `python tools/prepare_assets.py`。联机双方依赖固定编号识别表情。
 
@@ -33,10 +61,11 @@ dotnet run --project tests/ProtocolTests.csproj -c Release
 
 运行代码位于 `src/`。协议测试模拟队友收发消息。界面检查位于 `tests/qa/`，需要表情资源和游戏 PCK。使用两套不同版本的游戏程序集，运行 `./verify-compatibility.ps1 -StableDir <正式版目录> -BetaDir <测试版目录> -GodotPath <MegaDot控制台程序>` 可检查跨版本兼容性。
 
-## 表情素材致谢
+---
 
-表情出自《星引擎 Party》，由 STAR ENGINE PROJECT 开发、Neverland Entertainment 发行。感谢原作美术团队与星引擎 Party Wiki 贡献者。原图来自 Wiki 的表情分类，AstralEmotes 将动画转换为图集与逐帧时长。原始文件名可在 `assets/catalog.json` 中查询。[原作 Steam 页面](https://store.steampowered.com/app/2622000/) · [Wiki 表情分类](https://wiki.biligame.com/starengine/Category:文件/表情)
+## 致谢与许可
 
-## 许可
+- **代码** · 模组原创代码采用 [MIT 许可证](LICENSE)。
+- **表情** · 原作《星引擎 Party》由 STAR ENGINE PROJECT 开发、Neverland Entertainment 发行。感谢原作美术团队与 Wiki 贡献者。[素材来源与署名](assets/CREDITS.md)
 
-原创代码采用 [MIT 许可证](LICENSE)。星引擎 Party 美术素材和《杀戮尖塔 2》游戏内容归各自权利人所有，代码许可证不覆盖这些内容。
+表情美术和《杀戮尖塔 2》游戏内容归各自权利人所有，代码许可证不覆盖这些内容。
