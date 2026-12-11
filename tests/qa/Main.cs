@@ -111,6 +111,9 @@ public partial class Main : Node
    var tabIcon = tab.GetChildren().OfType<TextureRect>().Single();
    if (tabIcon.Texture == null || tabIcon.MouseFilter != Control.MouseFilterEnum.Ignore)
     throw new Exception("favorites tab icon missing or intercepting clicks");
+   var tabLabel = tab.GetChildren().OfType<Label>().Single();
+   if (tabIcon.GetRect().End.Y > tabLabel.Position.Y)
+    throw new Exception("favorites tab icon overlaps its label");
    tab.EmitSignal(Control.SignalName.GuiInput,new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=false});
    grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
    if(grid.GetChildCount()!=1) throw new Exception("favorite filter");

@@ -235,9 +235,9 @@ public partial class EmoteOverlay : CanvasLayer
             {
                 cell.AddChild(new TextureRect
                 {
-                    Texture = favoritesTabIcon, Position = new(11, 7), Size = new(42, 42),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    Texture = favoritesTabIcon, Position = new(11, 7), Size = new(42, 42),
                     MouseFilter = Control.MouseFilterEnum.Ignore
                 });
             }
