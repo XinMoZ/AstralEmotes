@@ -17,7 +17,7 @@ public partial class EmoteOverlay : CanvasLayer
     private ScrollContainer? dragScroll;
     private TabSettings tabs = null!;
     private Panel settings = null!;
-    private Texture2D favoriteIcon = null!, favoriteOffIcon = null!;
+    private Texture2D favoritesTabIcon = null!;
     private TextureButton pinButton = null!, chatButton = null!;
     private PingOverlay pingOverlay = null!;
     public static EmoteOverlay? Instance { get; private set; }
@@ -104,8 +104,7 @@ public partial class EmoteOverlay : CanvasLayer
         settings.AddChild(LocalizedLabel("ui.categories", new(16, 198), new(438, 30), 18));
         settingsScroll = new ScrollContainer { Position = new(16, 232), Size = new(438, 406), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
-        favoriteIcon = LoadIcon("favorite-button.svg");
-        favoriteOffIcon = LoadIcon("favorite-button-off.svg");
+        favoritesTabIcon = LoadIcon("favorites-tab.svg");
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
         chat = new LineEdit { Visible = false, MaxLength = 80, Size = new(500, 48) };
@@ -202,19 +201,16 @@ public partial class EmoteOverlay : CanvasLayer
         {
             var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.emote_id", ("id", (selected + 1).ToString())) };
             cell.AddChild(new EmoteArt { EmoteId = selected, Position = new(10, 0), Size = new(100, 100), ClipArea = scroll });
-            var star = new TextureButton
-            {
-                TextureNormal = tabs.State.Favorites.Contains(selected) ? favoriteIcon : favoriteOffIcon,
-                IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
+            var star = new Button { Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆", Flat = true,
                 Position = new(90, 70), Size = new(30, 30), TooltipText = LocalText.Get("category.favorites"),
-                MouseFilter = Control.MouseFilterEnum.Stop
-            };
+                MouseFilter = Control.MouseFilterEnum.Stop };
+            star.AddThemeColorOverride("font_color", new Color("ffd66b"));
             cell.AddChild(star);
             star.Pressed += () =>
             {
                 if (moved) return;
                 tabs.ToggleFavorite(selected);
-                star.TextureNormal = tabs.State.Favorites.Contains(selected) ? favoriteIcon : favoriteOffIcon;
+                star.Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆";
                 if (tabs.State.Selected == TabSettings.Starred) BuildGrid();
                 BuildTabs();
             };
@@ -239,7 +235,7 @@ public partial class EmoteOverlay : CanvasLayer
             {
                 cell.AddChild(new TextureRect
                 {
-                    Texture = favoriteIcon, Position = new(11, 7), Size = new(42, 42),
+                    Texture = favoritesTabIcon, Position = new(11, 7), Size = new(42, 42),
                     ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                     StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                     MouseFilter = Control.MouseFilterEnum.Ignore

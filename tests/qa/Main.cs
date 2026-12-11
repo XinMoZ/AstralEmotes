@@ -103,16 +103,18 @@ public partial class Main : Node
    controls.GetChild<TextureButton>(0).EmitSignal(BaseButton.SignalName.Pressed);
    var picker = controls.GetChildren().OfType<Panel>().First();
    var grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
-   var star = grid.GetChild<Control>(0).GetChildren().OfType<TextureButton>().Single();
-   var inactiveIcon = star.TextureNormal;
+   var star = grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single();
+   if (star.Text != "☆") throw new Exception("unselected favorite button lost its original glyph");
    star.EmitSignal(BaseButton.SignalName.Pressed);
-   if (!picker.Visible || inactiveIcon == null || star.TextureNormal == null || star.TextureNormal == inactiveIcon)
-    throw new Exception("favorite click did not switch icons");
+   if (!picker.Visible || star.Text != "★") throw new Exception("favorite click");
    var tab = picker.GetChildren().OfType<ScrollContainer>().Last().GetChild<VBoxContainer>(0).GetChild<Panel>(0);
+   var tabIcon = tab.GetChildren().OfType<TextureRect>().Single();
+   if (tabIcon.Texture == null || tabIcon.MouseFilter != Control.MouseFilterEnum.Ignore)
+    throw new Exception("favorites tab icon missing or intercepting clicks");
    tab.EmitSignal(Control.SignalName.GuiInput,new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=false});
    grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
    if(grid.GetChildCount()!=1) throw new Exception("favorite filter");
-   grid.GetChild<Control>(0).GetChildren().OfType<TextureButton>().Single().EmitSignal(BaseButton.SignalName.Pressed);
+   grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single().EmitSignal(BaseButton.SignalName.Pressed);
    if(picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0).GetChildCount()!=0) throw new Exception("unfavorite");
    GD.Print("SETTINGS UI PASS: RitsuLib builder, native sections, key bindings, sliders, toggles and persistent order, favorites toggle and filter");
    GetTree().Quit(); return;
