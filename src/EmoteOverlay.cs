@@ -17,6 +17,7 @@ public partial class EmoteOverlay : CanvasLayer
     private ScrollContainer? dragScroll;
     private TabSettings tabs = null!;
     private Panel settings = null!;
+    private Texture2D favoriteIcon = null!, favoriteOffIcon = null!;
     private TextureButton pinButton = null!, chatButton = null!;
     private PingOverlay pingOverlay = null!;
     public static EmoteOverlay? Instance { get; private set; }
@@ -48,7 +49,7 @@ public partial class EmoteOverlay : CanvasLayer
         emojiButton = IconButton("emoji-button.svg", new(66, 87), LocalText.Get("ui.emoji"));
         phraseButton = IconButton("phrase-button.svg", new(66, 66), LocalText.Get("ui.phrases"));
         root.AddChild(emojiButton); root.AddChild(phraseButton);
-        tabs = new TabSettings(EmoteArt.AssetPath("catalog.json"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
+        tabs = new TabSettings(EmoteArt.AssetPath("catalog.data"), ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
         tabs.NameProvider = id => LocalText.Get("category." + id);
         picker = Menu(new(628, 362)); phrases = Menu(new(380, 796));
         root.AddChild(picker); root.AddChild(phrases);
@@ -103,6 +104,8 @@ public partial class EmoteOverlay : CanvasLayer
         settings.AddChild(LocalizedLabel("ui.categories", new(16, 198), new(438, 30), 18));
         settingsScroll = new ScrollContainer { Position = new(16, 232), Size = new(438, 406), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         settings.AddChild(settingsScroll);
+        favoriteIcon = LoadIcon("favorite-button.svg");
+        favoriteOffIcon = LoadIcon("favorite-button-off.svg");
         BuildTabs(); BuildGrid();
         BuildPhrases(); uiLanguage = LocalText.Language; fontLanguage = NativeFonts.Language;
         chat = new LineEdit { Visible = false, MaxLength = 80, Size = new(500, 48) };
@@ -174,12 +177,15 @@ public partial class EmoteOverlay : CanvasLayer
             phrases.AddChild(button);
         }
     }
-    private static TextureButton IconButton(string file, Vector2 size, string tip)
+    private static TextureButton IconButton(string file, Vector2 size, string tip) =>
+        new() { TextureNormal = LoadIcon(file), IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered, Size = size, TooltipText = tip };
+
+    private static Texture2D LoadIcon(string file)
     {
         using var image = new Image();
         var error = image.LoadSvgFromString(System.IO.File.ReadAllText(EmoteArt.AssetPath(file), System.Text.Encoding.UTF8));
         if (error != Error.Ok) GD.PushWarning($"[AstralEmotes] SVG load: {error}");
-        return new TextureButton { TextureNormal = ImageTexture.CreateFromImage(image), IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered, Size = size, TooltipText = tip };
+        return ImageTexture.CreateFromImage(image);
     }
     private static void ClearChildren(Node node)
     {
@@ -196,16 +202,19 @@ public partial class EmoteOverlay : CanvasLayer
         {
             var cell = new Control { CustomMinimumSize = new(120, 100), MouseFilter = Control.MouseFilterEnum.Pass, TooltipText = LocalText.Format("ui.emote_id", ("id", (selected + 1).ToString())) };
             cell.AddChild(new EmoteArt { EmoteId = selected, Position = new(10, 0), Size = new(100, 100), ClipArea = scroll });
-            var star = new Button { Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆", Flat = true,
+            var star = new TextureButton
+            {
+                TextureNormal = tabs.State.Favorites.Contains(selected) ? favoriteIcon : favoriteOffIcon,
+                IgnoreTextureSize = true, StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered,
                 Position = new(90, 70), Size = new(30, 30), TooltipText = LocalText.Get("category.favorites"),
-                MouseFilter = Control.MouseFilterEnum.Stop };
-            star.AddThemeColorOverride("font_color", new Color("ffd66b"));
+                MouseFilter = Control.MouseFilterEnum.Stop
+            };
             cell.AddChild(star);
             star.Pressed += () =>
             {
                 if (moved) return;
                 tabs.ToggleFavorite(selected);
-                star.Text = tabs.State.Favorites.Contains(selected) ? "★" : "☆";
+                star.TextureNormal = tabs.State.Favorites.Contains(selected) ? favoriteIcon : favoriteOffIcon;
                 if (tabs.State.Selected == TabSettings.Starred) BuildGrid();
                 BuildTabs();
             };
@@ -228,10 +237,13 @@ public partial class EmoteOverlay : CanvasLayer
             cell.AddThemeStyleboxOverride("panel", box);
             if (id == TabSettings.Starred)
             {
-                var star = LabelAt("★", new(3, 1), new(58, 54), 36);
-                star.HorizontalAlignment = HorizontalAlignment.Center;
-                star.AddThemeColorOverride("font_color", new Color("ffd66b"));
-                cell.AddChild(star);
+                cell.AddChild(new TextureRect
+                {
+                    Texture = favoriteIcon, Position = new(11, 7), Size = new(42, 42),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    MouseFilter = Control.MouseFilterEnum.Ignore
+                });
             }
             else cell.AddChild(new EmoteArt { EmoteId = tabs.Groups[id][0], Position = new(3, 1), Size = new(58, 54), ClipArea = tabsScroll });
             var number = LabelAt(tabs.Name(id), new(3, 55), new(58, 25), 12); number.HorizontalAlignment = HorizontalAlignment.Center; number.AutowrapMode = TextServer.AutowrapMode.Arbitrary; cell.AddChild(number);

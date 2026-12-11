@@ -9,7 +9,7 @@ foreach ($key in @('APPDATA', 'DOTNET_CLI_HOME', 'NUGET_PACKAGES', 'DOTNET_CLI_T
     $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key)
 }
 try {
-    $catalog = Get-Content -LiteralPath 'assets/catalog.json' -Raw -Encoding UTF8 | ConvertFrom-Json
+    $catalog = Get-Content -LiteralPath 'assets/catalog.data' -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($item in $catalog) {
         if ($null -ne $item.alias) { continue }
         $stem = 'assets/emote_{0:D3}' -f $item.id
@@ -42,8 +42,11 @@ try {
     $assetDestination = [IO.Path]::GetFullPath((Join-Path $destination 'assets'))
     $expectedDestination = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'dist/AstralEmotes/assets'))
     if ($assetDestination -ne $expectedDestination) { throw 'Unexpected asset destination' }
-    $legacyNames = Join-Path $assetDestination 'character_names.json'
-    if (Test-Path -LiteralPath $legacyNames) { Remove-Item -LiteralPath $legacyNames }
+    # The game scans JSON files recursively for mod manifests. The catalog is JSON data with its own extension.
+    foreach ($legacyFile in 'character_names.json','catalog.json') {
+        $legacyPath = Join-Path $assetDestination $legacyFile
+        if (Test-Path -LiteralPath $legacyPath -PathType Leaf) { Remove-Item -LiteralPath $legacyPath }
+    }
     Get-ChildItem -LiteralPath $assetDestination -File | Where-Object { $_.Name -match '^emote_\d+\.(png|json)$' -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot ('assets/' + $_.Name))) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName }
     if (Test-Path 'assets') { Copy-Item 'assets/*' -Destination "$destination/assets" -Force }
     Copy-Item -LiteralPath 'LICENSE' -Destination "$destination/assets/LICENSE" -Force

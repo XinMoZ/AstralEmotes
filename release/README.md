@@ -4,7 +4,7 @@
 
 ## 安装与使用
 
-退出游戏，将压缩包里的整个 `AstralEmotes` 文件夹解压到游戏的 `mods` 目录，启动游戏并启用模组。如果装过旧版 `SpireEmotes`，请先将旧版移出 `mods`。
+退出游戏，将压缩包里的整个 `AstralEmotes` 文件夹解压到游戏的 `mods` 目录，启动游戏并启用模组。覆盖安装前，请先移出旧的 AstralEmotes 模组文件夹，避免残留的表情目录被新版游戏当成模组清单。若装过旧版 `SpireEmotes`，请先将旧版移出 `mods`。
 
 - 点击右上角的表情按钮选图。点击表情右下角的星号后，就能在 ★ 分类中找到它。
 - 按 Alt 进入标记模式，再点击想提醒队友的目标。按 Esc 可取消。
@@ -12,6 +12,7 @@
 
 ## 近期版本更新
 
+- **0.7.13**　更新收藏图标。新增二阶堂希罗、樱羽艾玛的表情分类，并补充玲玲的表情，共新增 20 张。收发新增表情需要双方更新。
 - **0.7.12**　修复使用 Mod Launch Manager 分批加载时表情管理无法打开的问题。安装 RitsuLib 时，可在其设置页管理表情；单独使用时，入口在游戏常规设置中。
 - **0.7.11**　适配 Steam 随机匹配和 STS2 LAN Connect 的 ENet 房间。ENet 房主需安装 AstralEmotes。其他聊天面板启用时，可点击 ↵ 或自定义快捷键打开本模组聊天。
 - **0.7.10**　药水生成候选牌时，标记显示「药水名中有卡牌名」。选择手牌、抽牌堆或弃牌堆中的牌时，显示「药水名可作用于卡牌名」，包括从弃牌堆回收卡牌。
@@ -24,6 +25,6 @@
 
 ## 表情素材致谢
 
-表情出自《星引擎 Party》，由 STAR ENGINE PROJECT 开发、Neverland Entertainment 发行。感谢原作美术团队与星引擎 Party Wiki 贡献者。原图来自 Wiki 的表情分类，AstralEmotes 将动画转换为图集与逐帧时长。原始文件名可在 `assets/catalog.json` 中查询。[原作 Steam 页面](https://store.steampowered.com/app/2622000/) · [Wiki 表情分类](https://wiki.biligame.com/starengine/Category:文件/表情)
+表情出自《星引擎 Party》，由 STAR ENGINE PROJECT 开发、Neverland Entertainment 发行。感谢原作美术团队与星引擎 Party Wiki 贡献者。原图来自 Wiki 的表情分类，AstralEmotes 将动画转换为图集与逐帧时长。原始文件名可在 `assets/catalog.data` 中查询。[原作 Steam 页面](https://store.steampowered.com/app/2622000/) · [Wiki 表情分类](https://wiki.biligame.com/starengine/Category:文件/表情)
 
 原创代码采用 MIT 许可证。表情素材归各自权利人所有，代码许可证不覆盖这些素材。

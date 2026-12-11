@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parents[1]
 source = root.parent / 'starengine-emotes'
 output = root / 'assets'
 output.mkdir(exist_ok=True)
-existing = json.loads((output / 'catalog.json').read_text(encoding='utf-8')) if (output / 'catalog.json').exists() else []
+existing = json.loads((output / 'catalog.data').read_text(encoding='utf-8')) if (output / 'catalog.data').exists() else []
 assert [x['id'] for x in existing] == list(range(len(existing))), 'Non-contiguous catalog'
 known = {x['source'] for x in existing}
 files = [source / x['source'] for x in existing]
@@ -44,5 +44,5 @@ for index, path in enumerate(files):
         meta = dict(width=width, height=height, columns=columns, durations=durations)
         (output / (stem + '.json')).write_text(json.dumps(meta), encoding='utf-8')
         catalog.append(dict(id=index, source=path.name, frames=count))
-(output / 'catalog.json').write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding='utf-8')
+(output / 'catalog.data').write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding='utf-8')
 print(f'Prepared {len(files)} emotes; {sum(x["frames"] > 1 for x in catalog)} animations')

@@ -15,7 +15,7 @@ public partial class EmoteArt : Control
     {
         if (aliases == null)
         {
-            using var catalog = JsonDocument.Parse(System.IO.File.ReadAllText(AssetPath("catalog.json"), System.Text.Encoding.UTF8));
+            using var catalog = JsonDocument.Parse(System.IO.File.ReadAllText(AssetPath("catalog.data"), System.Text.Encoding.UTF8));
             aliases = catalog.RootElement.EnumerateArray().Where(x => x.TryGetProperty("alias", out _)).ToDictionary(x => x.GetProperty("id").GetInt32(), x => x.GetProperty("alias").GetInt32());
         }
         return aliases.GetValueOrDefault(id, id);

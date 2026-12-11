@@ -5,7 +5,7 @@
 **Share a card, call out an enemy or react with an emote in Slay the Spire 2.**
 
 [![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3799007500-1b2838?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3799007500)
-[![Version](https://img.shields.io/badge/version-0.7.12-blue)](AstralEmotes.json)
+[![Version](https://img.shields.io/badge/version-0.7.13-blue)](AstralEmotes.json)
 [![MIT](https://img.shields.io/badge/Code-MIT-green)](LICENSE)
 [![Multiplayer](https://img.shields.io/badge/Multiplayer-Steam%20%26%20ENet-orange)](#multiplayer)
 
@@ -55,7 +55,7 @@ dotnet run --project tests/ProtocolTests.csproj -c Release
 
 ### Packaging and verification
 
-The repository includes the emote atlases, animation metadata, catalog and translations. To regenerate the atlases, place the original files listed in `assets/catalog.json` in a sibling directory named `starengine-emotes` and run `python tools/prepare_assets.py` with Pillow installed. Keep catalog IDs stable for multiplayer.
+The repository includes the emote atlases, animation metadata, catalog and translations. To regenerate the atlases, place the original files listed in `assets/catalog.data` in a sibling directory named `starengine-emotes` and run `python tools/prepare_assets.py` with Pillow installed. Keep catalog IDs stable for multiplayer.
 
 Run `./build.ps1` with PowerShell 7 to produce the release ZIP in `dist/`. If a sibling `ModUploader-win-x64/AstralEmotes` workspace exists, the script also updates its `content/` directory and mirrors its assets.
 

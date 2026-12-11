@@ -13,7 +13,7 @@ public static class Entry
     {
         new Harmony("xinmo.astral-emotes").PatchAll();
         MountLater(NGame.Instance);
-        GD.Print("[AstralEmotes] 0.7.12 loaded; compatible with public v0.107.1 and public-beta v0.114.0");
+        GD.Print("[AstralEmotes] 0.7.13 loaded");
     }
 
     internal static event Action? OverlayReady;

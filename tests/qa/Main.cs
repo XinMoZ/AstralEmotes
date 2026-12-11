@@ -94,7 +94,7 @@ public partial class Main : Node
    SetNative("message_duration","Slider",8.5d);
    SetNative("enabled_102","Toggle",false);
    SetNative("position_102","IntSlider",1);
-   var saved = new TabSettings(EmoteArt.AssetPath("catalog.json"),ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
+   var saved = new TabSettings(EmoteArt.AssetPath("catalog.data"),ProjectSettings.GlobalizePath("user://AstralEmotes/settings.json"));
    if(saved.State.ChatKey!="F9" || saved.State.PingKey!="F8" || saved.State.MessageDuration!=8.5 ||
       saved.State.Order[0]!="102" || !saved.State.Disabled.Contains("102")) throw new Exception("native settings not persisted");
    overlay._Input(new InputEventKey { Pressed = true, Keycode = Key.F9 });
@@ -103,14 +103,16 @@ public partial class Main : Node
    controls.GetChild<TextureButton>(0).EmitSignal(BaseButton.SignalName.Pressed);
    var picker = controls.GetChildren().OfType<Panel>().First();
    var grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
-   var star = grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single();
+   var star = grid.GetChild<Control>(0).GetChildren().OfType<TextureButton>().Single();
+   var inactiveIcon = star.TextureNormal;
    star.EmitSignal(BaseButton.SignalName.Pressed);
-   if (!picker.Visible || star.Text != "★") throw new Exception("favorite click");
+   if (!picker.Visible || inactiveIcon == null || star.TextureNormal == null || star.TextureNormal == inactiveIcon)
+    throw new Exception("favorite click did not switch icons");
    var tab = picker.GetChildren().OfType<ScrollContainer>().Last().GetChild<VBoxContainer>(0).GetChild<Panel>(0);
    tab.EmitSignal(Control.SignalName.GuiInput,new InputEventMouseButton {ButtonIndex=MouseButton.Left,Pressed=false});
    grid = picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0);
    if(grid.GetChildCount()!=1) throw new Exception("favorite filter");
-   grid.GetChild<Control>(0).GetChildren().OfType<Button>().Single().EmitSignal(BaseButton.SignalName.Pressed);
+   grid.GetChild<Control>(0).GetChildren().OfType<TextureButton>().Single().EmitSignal(BaseButton.SignalName.Pressed);
    if(picker.GetChildren().OfType<ScrollContainer>().First().GetChild<GridContainer>(0).GetChildCount()!=0) throw new Exception("unfavorite");
    GD.Print("SETTINGS UI PASS: RitsuLib builder, native sections, key bindings, sliders, toggles and persistent order, favorites toggle and filter");
    GetTree().Quit(); return;

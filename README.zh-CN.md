@@ -5,7 +5,7 @@
 **点一张牌给队友看，标记要集火的敌人，或发个表情回应。**
 
 [![Steam Workshop](https://img.shields.io/badge/Steam%20Workshop-3799007500-1b2838?logo=steam)](https://steamcommunity.com/sharedfiles/filedetails/?id=3799007500)
-[![Version](https://img.shields.io/badge/version-0.7.12-blue)](AstralEmotes.json)
+[![Version](https://img.shields.io/badge/version-0.7.13-blue)](AstralEmotes.json)
 [![MIT](https://img.shields.io/badge/Code-MIT-green)](LICENSE)
 [![Multiplayer](https://img.shields.io/badge/Multiplayer-Steam%20%26%20ENet-orange)](#联机兼容性)
 
@@ -55,7 +55,7 @@ dotnet run --project tests/ProtocolTests.csproj -c Release
 
 ### 打包与验证
 
-仓库已包含表情图集、动画数据、表情目录和翻译，可直接打包。如需重新生成图集，将 `assets/catalog.json` 中列出的原图放入与仓库同级的 `starengine-emotes` 文件夹，安装 Pillow 后执行 `python tools/prepare_assets.py`。联机双方依赖固定编号识别表情。
+仓库已包含表情图集、动画数据、表情目录和翻译，可直接打包。如需重新生成图集，将 `assets/catalog.data` 中列出的原图放入与仓库同级的 `starengine-emotes` 文件夹，安装 Pillow 后执行 `python tools/prepare_assets.py`。联机双方依赖固定编号识别表情。
 
 在 PowerShell 7 中运行 `./build.ps1`，发布 ZIP 会生成在 `dist/`。如果仓库旁存在 `ModUploader-win-x64/AstralEmotes` 工作目录，脚本还会更新其中的 `content/` 并镜像同步资源。
 

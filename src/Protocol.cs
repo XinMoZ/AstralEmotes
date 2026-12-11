@@ -48,7 +48,7 @@ internal static class ChatPacket
 // No INetMessage implementation: optional mods must not change the game's message table.
 public static class Protocol
 {
-    public const int EmoteCount = 503;
+    public const int EmoteCount = 523;
     private const int LegacyEmoteCount = 483;
     public const int Count = EmoteCount + 16;
     public const int Size = 16;

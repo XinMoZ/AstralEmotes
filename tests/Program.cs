@@ -65,7 +65,7 @@ for (int i = 0; i < 10000; i++)
 }
 Console.WriteLine($"PASS: {checks} total codec checks (including context signals)");
 TransportTests.Regression.Run();
-var catalog = System.IO.Path.GetFullPath("assets/catalog.json");
+var catalog = System.IO.Path.GetFullPath("assets/catalog.data");
 var settingsFile = System.IO.Path.GetFullPath("tests/obj/settings-check.json");
 if (System.IO.File.Exists(settingsFile)) System.IO.File.Delete(settingsFile);
 var settings = new TabSettings(catalog, settingsFile);
